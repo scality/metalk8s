@@ -1,7 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { GuardianDrawerProvider, useGuardianDrawer } from './GuardianContext';
 import { rememberGuardianHints } from '../mcp/toolMeta';
-import { useDiscoveryEmitter, usePromptEmitter } from './guardianPostMessageHooks';
+import {
+  CLOSE_DRAWER_MESSAGE,
+  useCloseRequestHandler,
+  useDiscoveryEmitter,
+  usePromptEmitter,
+} from './guardianPostMessageHooks';
 
 jest.mock('../initFederation/ShellConfigProvider', () => ({
   useShellConfig: () => ({ config: { guardianOrigin: 'https://assistant.example', canUseGuardian: true } }),
@@ -123,4 +128,18 @@ it('carries the tools the asking page wants the assistant to start with', () => 
   renderHook(() => usePromptEmitter(iframeRef, ORIGIN, asked, jest.fn()));
 
   expect(postMessage).toHaveBeenCalledWith({ type: 'GUARDIAN_PROMPT', ...asked }, ORIGIN);
+});
+
+it('closes the drawer when Guardian asks, and only Guardian', () => {
+  const close = jest.fn();
+  renderHook(() => useCloseRequestHandler(ORIGIN, close));
+
+  const askToClose = (origin: string) =>
+    window.dispatchEvent(new MessageEvent('message', { origin, data: { type: CLOSE_DRAWER_MESSAGE } }));
+
+  askToClose('https://elsewhere.example');
+  expect(close).not.toHaveBeenCalled();
+
+  askToClose(ORIGIN);
+  expect(close).toHaveBeenCalledTimes(1);
 });
