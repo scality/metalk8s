@@ -13,15 +13,20 @@ Preparation
    node. Run `checkisomd5 --verbose <path-to-iso>` to validate its integrity
    (`checkisomd5` is part of the `isomd5sum` package).
 
-#. Mount this ISO file at the path of your choice (we will use
-   ``/srv/scality/metalk8s-|version|`` for the rest of this guide, as this is
-   where the ISO will be mounted automatically after running the bootstrap
-   script):
+#. Mount this ISO file at the path of your choice, to run the bootstrap
+   script from it (we will use ``/mnt/metalk8s-|version|`` for the rest of
+   this guide):
 
    .. parsed-literal::
 
-      root@bootstrap $ mkdir -p /srv/scality/metalk8s-|version|
-      root@bootstrap $ mount <path-to-iso> /srv/scality/metalk8s-|version|
+      root@bootstrap $ mkdir -p /mnt/metalk8s-|version|
+      root@bootstrap $ mount <path-to-iso> /mnt/metalk8s-|version|
+
+   The bootstrap script copies the ISO file to
+   ``/srv/scality/metalk8s/archives/``, for the registry to serve the images
+   it contains, and mounts that copy at
+   ``/srv/scality/metalk8s/solutions/metalk8s/|version|``. Keep around
+   5 GiB free under ``/srv/scality`` for it.
 
 .. _Bootstrap Configuration:
 
@@ -188,8 +193,10 @@ For example;
         - 192.168.0.0/16
 
 The ``archives`` field is a list of absolute paths to MetalK8s ISO files. When
-the bootstrap script is executed, those ISOs are automatically mounted and the
-system is configured to re-mount them automatically after a reboot.
+the bootstrap script is executed, it copies each ISO to
+``/srv/scality/metalk8s/archives/`` and mounts the copy. After a reboot, the
+registry node agent mounts it again. Keep the ISO files at the paths listed
+here after the installation: MetalK8s still reads them.
 
 The ``addons`` field can be omitted if you do not have any specific addons
 to configure.
@@ -344,7 +351,7 @@ Bootstrap node.
 
 .. parsed-literal::
 
-   root@bootstrap $ /srv/scality/metalk8s-|version|/bootstrap.sh
+   root@bootstrap $ /mnt/metalk8s-|version|/bootstrap.sh
 
 .. warning::
 
