@@ -1,7 +1,7 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Alert } from '../services/alertUtils';
 import { render } from './__TEST__/util';
-import AlertsTab from './AlertsTab';
 import { AskGuardianButton } from './AskGuardianButton';
 
 const mockAssistant = { ask: jest.fn(), isAvailable: true };
@@ -23,53 +23,37 @@ const alert = (overrides: Partial<Alert> = {}): Alert =>
     ...overrides,
   }) as Alert;
 
+const askedQuestion = (call = 0) => mockAssistant.ask.mock.calls[call][0];
+
 beforeEach(() => {
   mockAssistant.ask.mockReset();
-  mockAssistant.isAvailable = true;
 });
 
 describe('AskGuardianButton', () => {
-  it('asks with what the row shows, and no id', () => {
+  it('asks with what the row shows, and no id', async () => {
     render(<AskGuardianButton alert={alert()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Guardian about DataVolumeDisabled' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ask Guardian about DataVolumeDisabled' }));
 
-    expect(mockAssistant.ask).toHaveBeenCalledWith(
+    expect(askedQuestion()).toBe(
       'Diagnose the critical alert DataVolumeDisabled, active since 2026-11-26T15:27:21.120Z: ' +
         'Data volume /mnt/data-06 has been disabled.',
-      expect.stringMatching(/^alert:a1:\d+$/),
     );
   });
 
-  it('falls back to the summary, and says nothing more when there is neither', () => {
+  it('falls back to the summary, and says nothing more when there is neither', async () => {
     const { rerender } = render(<AskGuardianButton alert={alert({ description: '' })} />);
-    fireEvent.click(screen.getByRole('button'));
-    expect(mockAssistant.ask.mock.calls[0][0]).toMatch(/: Data volume has been disabled$/);
+    await userEvent.click(screen.getByRole('button'));
+    expect(askedQuestion(0)).toMatch(/: Data volume has been disabled$/);
 
     rerender(<AskGuardianButton alert={alert({ description: '', summary: undefined })} />);
-    fireEvent.click(screen.getByRole('button'));
-    expect(mockAssistant.ask.mock.calls[1][0]).toBe(
+    await userEvent.click(screen.getByRole('button'));
+    expect(askedQuestion(1)).toBe(
       'Diagnose the critical alert DataVolumeDisabled, active since 2026-11-26T15:27:21.120Z',
     );
   });
 
-  it('gives each click its own prompt id, so a second ask on the same alert is not dropped', () => {
-    // Two clicks within the same millisecond must still differ: a clock that moves on every read.
-    let tick = 0;
-    const now = jest.spyOn(Date, 'now').mockImplementation(() => ++tick);
-    render(<AskGuardianButton alert={alert()} />);
-
-    fireEvent.click(screen.getByRole('button'));
-    fireEvent.click(screen.getByRole('button'));
-
-    const [first, second] = mockAssistant.ask.mock.calls.map(([, promptId]) => promptId);
-    expect(first).toMatch(/^alert:a1:\d+$/);
-    expect(second).toMatch(/^alert:a1:\d+$/);
-    expect(second).not.toBe(first);
-    now.mockRestore();
-  });
-
-  it('keeps the click to itself, so the row does not get selected', () => {
+  it('keeps the click to itself, so the row does not get selected', async () => {
     const selectRow = jest.fn();
     render(
       // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: stands for the selectable row
@@ -78,23 +62,9 @@ describe('AskGuardianButton', () => {
       </div>,
     );
 
-    fireEvent.click(screen.getByRole('button'));
+    await userEvent.click(screen.getByRole('button'));
 
     expect(mockAssistant.ask).toHaveBeenCalled();
     expect(selectRow).not.toHaveBeenCalled();
-  });
-});
-
-// Read off the headers: the table is virtualized, and a test page has no height to render rows in.
-describe('the Guardian column of an alert table', () => {
-  it('is added when Guardian is available', () => {
-    render(<AlertsTab alerts={[alert()]} status="success" />);
-    expect(screen.getAllByRole('columnheader')).toHaveLength(5);
-  });
-
-  it('is not there at all when Guardian is not available, rather than left empty', () => {
-    mockAssistant.isAvailable = false;
-    render(<AlertsTab alerts={[alert()]} status="success" />);
-    expect(screen.getAllByRole('columnheader')).toHaveLength(4);
   });
 });

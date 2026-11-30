@@ -434,8 +434,6 @@ type AskAssistant = { ask: (prompt: string, promptId?: string) => void; isAvaila
  * every platform. Absent reads as unavailable, so the caller simply does not offer the button.
  */
 export function useAskAssistant(): AskAssistant {
-  const { useAskAssistant: useShellAskAssistant } = useShellHooks() as unknown as {
-    useAskAssistant?: () => AskAssistant;
-  };
+  const { useAskAssistant: useShellAskAssistant }: { useAskAssistant?: () => AskAssistant } = useShellHooks();
   return useShellAskAssistant?.() ?? { ask: () => {}, isAvailable: false };
 }
