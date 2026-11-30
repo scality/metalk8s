@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Automates the upgrade of operator-sdk based projects.
+"""Automates the upgrade of Kubebuilder based projects.
 
 Scaffolds a fresh project, detects the latest Go and k8s.io patch
 versions, restores custom code from a backup, applies GNU patch files,
 and runs the build pipeline.
 
 Usage:
-    python3 tools/upgrade-operator-sdk/upgrade.py \\
+    python3 tools/upgrade-kubebuilder/upgrade.py \\
         --operator-dir <path> --config-dir <path> [OPTIONS]
 
 Examples:
-    python3 tools/upgrade-operator-sdk/upgrade.py \\
+    python3 tools/upgrade-kubebuilder/upgrade.py \\
         --operator-dir operator \\
-        --config-dir tools/upgrade-operator-sdk/operator
+        --config-dir tools/upgrade-kubebuilder/operator
 
 Options:
     --operator-dir     Path to the operator project directory (required)
@@ -24,7 +24,7 @@ Options:
 
 Environment variables:
     GITHUB_TOKEN       Optional; raises GitHub API rate limit from 60
-                       to 5000 req/hour for operator-sdk release checks.
+                       to 5000 req/hour for Kubebuilder release checks.
 
 Requires: go, curl, patch, pyyaml (pip install pyyaml)
 """
@@ -51,20 +51,20 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
-TOOLS_BIN: Final = Path.home() / ".cache" / "upgrade-operator-sdk" / "bin"
-_SDK_BIN: Final = TOOLS_BIN / "operator-sdk"
+TOOLS_BIN: Final = Path.home() / ".cache" / "upgrade-kubebuilder" / "bin"
+_KUBEBUILDER_BIN: Final = TOOLS_BIN / "kubebuilder"
 
 _ENCODING: Final = "utf-8"
 
 # ---------------------------------------------------------------------------
 # URLs & HTTP
 # ---------------------------------------------------------------------------
-_URL_OPERATOR_SDK_DOWNLOAD: Final = (
-    "https://github.com/operator-framework/operator-sdk"
-    "/releases/download/{version}/operator-sdk_{goos}_{goarch}"
+_URL_KUBEBUILDER_DOWNLOAD: Final = (
+    "https://github.com/kubernetes-sigs/kubebuilder"
+    "/releases/download/{version}/kubebuilder_{goos}_{goarch}"
 )
 _GITHUB_RELEASES_URL: Final = "https://api.github.com/repos/{repo}/releases/latest"
-_GITHUB_REPO_OPERATOR_SDK: Final = "operator-framework/operator-sdk"
+_GITHUB_REPO_KUBEBUILDER: Final = "kubernetes-sigs/kubebuilder"
 _URL_GO_RELEASES: Final = "https://go.dev/dl/?mode=json&include=all"
 _URL_GO_MODULE_VERSIONS: Final = "https://proxy.golang.org/{module}/@v/list"
 _URL_GO_MODULE_GOMOD: Final = "https://proxy.golang.org/{module}/@v/{version}.mod"
@@ -198,7 +198,7 @@ def load_config(config_dir: str, operator_dir: str) -> dict[str, Any]:
     with config_file.open(encoding=_ENCODING) as f:
         cfg: dict[str, Any] = yaml.safe_load(f)
 
-    for key in ("repo", "domain", "apis", "operator_sdk_version"):
+    for key in ("repo", "domain", "apis", "kubebuilder_version"):
         if key not in cfg:
             die(f"Missing required key {key!r} in {config_file}")
 
@@ -272,17 +272,17 @@ def _latest_pinned_patch(key: str, pinned: str) -> str:
 def detect_latest_patches(cfg: dict[str, Any]) -> dict[str, str]:
     """Read the scaffold go.mod and resolve latest patch versions.
 
-    Also checks the latest operator-sdk release on GitHub.
+    Also checks the latest Kubebuilder release on GitHub.
     """
     log_step("Detecting latest available versions")
     detected: dict[str, str] = {}
 
-    # operator-sdk: latest GitHub release
-    log_info("Querying GitHub for latest operator-sdk release...")
-    latest_sdk = _fetch_latest_github_release(_GITHUB_REPO_OPERATOR_SDK)
-    if latest_sdk:
-        detected["operator_sdk_version"] = latest_sdk
-        log_info(f"  operator-sdk:  {latest_sdk}")
+    # Kubebuilder: latest GitHub release
+    log_info("Querying GitHub for latest Kubebuilder release...")
+    latest_kubebuilder = _fetch_latest_github_release(_GITHUB_REPO_KUBEBUILDER)
+    if latest_kubebuilder:
+        detected["kubebuilder_version"] = latest_kubebuilder
+        log_info(f"  Kubebuilder:   {latest_kubebuilder}")
 
     # Go and k8s.io: from scaffold go.mod
     gomod_path = cfg["operator_dir"] / "go.mod"
@@ -334,7 +334,7 @@ def reconcile_versions(
     """
     log_step("Reconciling versions")
 
-    for key in ("operator_sdk_version", "go_toolchain", "k8s_libs"):
+    for key in ("kubebuilder_version", "go_toolchain", "k8s_libs"):
         found = detected.get(key, "")
         if not found:
             continue
@@ -411,7 +411,7 @@ def confirm_upgrade(cfg: dict[str, Any]) -> None:
     print()
     print(f"{_BOLD}The following upgrade will be performed:{_RESET}")
     print()
-    print(f"  operator-sdk   {cfg['operator_sdk_version']}")
+    print(f"  Kubebuilder    {cfg['kubebuilder_version']}")
     print()
     print(f"  Target:           {cfg['name']}")
     print(f"  Operator dir:     {cfg['operator_dir']}")
@@ -464,25 +464,27 @@ def _check_prerequisites() -> None:
         die(f"Required tools not found in PATH: {', '.join(missing)}")
 
 
-def install_operator_sdk(cfg: dict[str, Any]) -> None:
-    version = cfg["operator_sdk_version"]
-    log_step(f"Installing operator-sdk {version}")
+def install_kubebuilder(cfg: dict[str, Any]) -> None:
+    version = cfg["kubebuilder_version"]
+    log_step(f"Installing Kubebuilder {version}")
     TOOLS_BIN.mkdir(parents=True, exist_ok=True)
 
-    if _SDK_BIN.exists():
-        result = run([str(_SDK_BIN), "version"], cfg, capture=True, check=False)
-        if version.lstrip("v") in result.stdout:
+    if _KUBEBUILDER_BIN.exists():
+        result = run([str(_KUBEBUILDER_BIN), "version"], cfg, capture=True, check=False)
+        if f'"{version.lstrip("v")}"' in result.stdout:
             log_info("Already installed")
             return
 
     goos = run(["go", "env", "GOOS"], cfg, capture=True).stdout.strip()
     goarch = run(["go", "env", "GOARCH"], cfg, capture=True).stdout.strip()
-    url = _URL_OPERATOR_SDK_DOWNLOAD.format(version=version, goos=goos, goarch=goarch)
+    url = _URL_KUBEBUILDER_DOWNLOAD.format(version=version, goos=goos, goarch=goarch)
     log_info(f"Downloading for {goos}/{goarch}...")
-    run(["curl", "-sSLo", str(_SDK_BIN), url], cfg)
-    _SDK_BIN.chmod(0o755)
+    run(["curl", "-fsSLo", str(_KUBEBUILDER_BIN), url], cfg)
+    _KUBEBUILDER_BIN.chmod(0o755)
     ver = (
-        run([str(_SDK_BIN), "version"], cfg, capture=True).stdout.strip().split("\n")[0]
+        run([str(_KUBEBUILDER_BIN), "version"], cfg, capture=True)
+        .stdout.strip()
+        .split("\n")[0]
     )
     log_info(f"Installed: {ver}")
 
@@ -514,14 +516,14 @@ def backup_operator(cfg: dict[str, Any]) -> None:
 
 def scaffold_project(cfg: dict[str, Any]) -> None:
     op_dir: Path = cfg["operator_dir"]
-    sdk = str(_SDK_BIN)
+    kubebuilder = str(_KUBEBUILDER_BIN)
     log_step(f"Phase 2: Scaffolding {cfg['name']}")
 
     op_dir.mkdir(parents=True, exist_ok=True)
 
     run(
         [
-            sdk,
+            kubebuilder,
             "init",
             "--domain",
             cfg["domain"],
@@ -535,7 +537,7 @@ def scaffold_project(cfg: dict[str, Any]) -> None:
     )
 
     for api in cfg["apis"]:
-        _create_api(op_dir, sdk, api, cfg)
+        _create_api(op_dir, kubebuilder, api, cfg)
 
     _delete_scaffold_files(cfg)
 
@@ -557,7 +559,7 @@ def _delete_scaffold_files(cfg: dict[str, Any]) -> None:
 
 
 def _create_api(
-    op_dir: Path, sdk: str, api: dict[str, Any], cfg: dict[str, Any]
+    op_dir: Path, kubebuilder: str, api: dict[str, Any], cfg: dict[str, Any]
 ) -> None:
     group = api.get("group", "")
     version = api["version"]
@@ -567,7 +569,7 @@ def _create_api(
     if not api.get("namespaced", True):
         tail.append("--namespaced=false")
 
-    cmd = [sdk, "create", "api"]
+    cmd = [kubebuilder, "create", "api"]
     if group:
         cmd += ["--group", group]
     cmd += tail
@@ -588,7 +590,7 @@ def restore_backup(cfg: dict[str, Any]) -> None:
     """Copy raw_copy entries from backup into the scaffold output.
 
     Entries are directories or files that are purely custom (not
-    generated by operator-sdk). The scaffold version is replaced
+    generated by Kubebuilder). The scaffold version is replaced
     entirely for directories.
 
     For files: if the file already exists in the scaffold, an error is
@@ -816,7 +818,7 @@ def _log_recovery_hint(cfg: dict[str, Any]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Upgrade an operator-sdk project by scaffolding "
+        description="Upgrade a Kubebuilder project by scaffolding "
         "fresh and applying patches from a config directory.",
     )
     parser.add_argument(
@@ -854,9 +856,9 @@ def main() -> None:
     if not args.yes:
         confirm_upgrade(cfg)
 
-    log_step(f"Operator SDK Upgrade -> {cfg['operator_sdk_version']}")
+    log_step(f"Kubebuilder Upgrade -> {cfg['kubebuilder_version']}")
 
-    install_operator_sdk(cfg)
+    install_kubebuilder(cfg)
 
     op_dir: Path = cfg["operator_dir"]
     bak: Path = cfg["backup_dir"]

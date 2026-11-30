@@ -1,9 +1,9 @@
 --- a/Makefile
 +++ b/Makefile
 @@ -3,3 +3,12 @@
- .PHONY: catalog-push
- catalog-push: ## Push a catalog image.
- 	$(MAKE) docker-push IMG=$(CATALOG_IMG)
+ } ;\
+ ln -sf $(1)-$(3) $(1)
+ endef
 +
 +# Force Go toolchain version
 +export GOTOOLCHAIN = __GOTOOLCHAIN__
@@ -12,4 +12,4 @@
 +metalk8s: manifests kustomize ## Generate MetalK8s resulting manifests
 +	mkdir -p deploy
 +	$(KUSTOMIZE) build config/metalk8s | \
-+	sed 's/BUILD_IMAGE_CLUSTER_OPERATOR:latest/{{ build_image_name("metalk8s-operator") }}/' > deploy/manifests.yaml
++	sed 's/BUILD_IMAGE_CLUSTER_OPERATOR:latest/{{ build_image_name("storage-operator") }}/' > deploy/manifests.yaml

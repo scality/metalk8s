@@ -34,5 +34,5 @@ junit/
 
 vagrant_config.rb
 
-# Binaries downloaded by the upgrade-operator-sdk.py script
+# Binaries downloaded by the upgrade-kubebuilder upgrade.py script
 /.tmp/

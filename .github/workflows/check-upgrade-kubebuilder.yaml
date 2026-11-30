@@ -1,4 +1,4 @@
-name: Check upgrade operator-sdk
+name: Check upgrade Kubebuilder
 
 on:
   workflow_call:
@@ -10,7 +10,7 @@ on:
       config-dir:
         type: string
         required: true
-        description: "Path to the upgrade config directory (e.g. tools/upgrade-operator-sdk/operator)"
+        description: "Path to the upgrade config directory (e.g. tools/upgrade-kubebuilder/operator)"
 
 jobs:
   check:
@@ -32,11 +32,11 @@ jobs:
         uses: actions/checkout@v7
       - name: Set safe directory (since container is root and not user 1001)
         run: git config --global --add safe.directory $GITHUB_WORKSPACE
-      - name: Run operator-sdk upgrade tooling
+      - name: Run Kubebuilder upgrade tooling
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 tools/upgrade-operator-sdk/upgrade.py \
+          python3 tools/upgrade-kubebuilder/upgrade.py \
             --operator-dir "${{ inputs.operator-dir }}" \
             --config-dir "${{ inputs.config-dir }}" \
             --yes

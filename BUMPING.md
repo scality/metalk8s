@@ -158,7 +158,7 @@ A few tips to bump image versions and SHAs:
    ```./doit.sh check_image_pins --base origin/development/<version>```
    Without `--base`, it checks every image.
 
-## Operator-sdk and Go version
+## Kubebuilder and Go version
 
 This guide is applied for both `metalk8s-operator` and `storage-operator`.
 
@@ -171,14 +171,14 @@ This guide is applied for both `metalk8s-operator` and `storage-operator`.
 
 ### Updating the versions
 
-Target versions are pinned in `tools/upgrade-operator-sdk/<name>/config.yaml`:
+Target versions are pinned in `tools/upgrade-kubebuilder/<name>/config.yaml`:
 
 ```yaml
-operator_sdk_version: v1.42.3    # target operator-sdk release
+kubebuilder_version: v4.6.0      # target Kubebuilder release
 go_toolchain: go1.27.4           # pin Go toolchain (for GOTOOLCHAIN)
 k8s_libs: v0.33.13               # pin k8s.io libs version
 # Optional: pins applied on top of the scaffold, needed when go_toolchain
-# or k8s_libs is pinned past what operator-sdk scaffolds.
+# or k8s_libs is pinned past what Kubebuilder scaffolds.
 # controller_runtime: v0.21.0    # pin sigs.k8s.io/controller-runtime
 # controller_tools: v0.18.0      # pin CONTROLLER_TOOLS_VERSION in the Makefile
 golangci_lint: v2.14.0           # pin GOLANGCI_LINT_VERSION in the Makefile
@@ -187,7 +187,7 @@ golangci_lint: v2.14.0           # pin GOLANGCI_LINT_VERSION in the Makefile
 The Dockerfile builder image follows `go_toolchain` (e.g. `go1.27.4` gives
 `golang:1.27`).
 
-After scaffolding, the script detects the latest available versions (operator-sdk
+After scaffolding, the script detects the latest available versions (Kubebuilder
 from GitHub, Go and k8s.io patches from go.dev / module proxy) and compares with
 the pinned values:
 
@@ -196,11 +196,11 @@ the pinned values:
 - **Pin is older** than detected: warning printed with the newer version available.
   The pinned value is still used. Update the YAML manually when ready.
 - **Pin is newer** than detected (e.g. k8s.io libs pinned past what
-  operator-sdk scaffolds): info message, the pinned value is still used. For
+  Kubebuilder scaffolds): info message, the pinned value is still used. For
   `go_toolchain` and `k8s_libs`, the latest patch of the pinned minor is
   also looked up, and a warning is printed if it is newer than the pin.
 
-These rules apply to `operator_sdk_version`, `go_toolchain` and `k8s_libs`.
+These rules apply to `kubebuilder_version`, `go_toolchain` and `k8s_libs`.
 `controller_runtime`, `controller_tools` and `golangci_lint` are not detected:
 when pinned, they are applied as is, otherwise the scaffold versions are kept.
 
@@ -217,13 +217,13 @@ This is CI-friendly: zero interactive input during reconciliation.
 The script processes one operator at a time:
 
 ```bash
-python3 tools/upgrade-operator-sdk/upgrade.py \
+python3 tools/upgrade-kubebuilder/upgrade.py \
     --operator-dir operator \
-    --config-dir tools/upgrade-operator-sdk/operator
+    --config-dir tools/upgrade-kubebuilder/operator
 
-python3 tools/upgrade-operator-sdk/upgrade.py \
+python3 tools/upgrade-kubebuilder/upgrade.py \
     --operator-dir storage-operator \
-    --config-dir tools/upgrade-operator-sdk/storage-operator
+    --config-dir tools/upgrade-kubebuilder/storage-operator
 ```
 
 Options:
@@ -238,10 +238,10 @@ Options:
 
 ### YAML config files
 
-Each operator has a config directory at `tools/upgrade-operator-sdk/<name>/` containing
+Each operator has a config directory at `tools/upgrade-kubebuilder/<name>/` containing
 `config.yaml` and a `patches/` subdirectory. The config fields are:
 
-- **Versions**: `operator_sdk_version`, `go_toolchain` (optional pin), `k8s_libs` (optional pin), `controller_runtime` (optional pin), `controller_tools` (optional pin), `golangci_lint` (optional pin)
+- **Versions**: `kubebuilder_version`, `go_toolchain` (optional pin), `k8s_libs` (optional pin), `controller_runtime` (optional pin), `controller_tools` (optional pin), `golangci_lint` (optional pin)
 - **Scaffold**: `repo`, `domain`, `apis` (with `group`, `version`, `kind`, `namespaced`). The operator name is derived from the config directory name.
 - **Raw copy**: `raw_copy` -- directories or files copied as-is from backup (purely custom code with no scaffold equivalent: `pkg/`, `version/`, `config/metalk8s/`, `salt/`, individual test/helper files)
 - **Post-processing**: `extra_commands`
