@@ -70,4 +70,23 @@ describe('PageViewTracker', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(latestExporter().getFinishedLogRecords()).toHaveLength(0);
   });
+
+  it('renders the page when the exporter cannot be created', () => {
+    OTLPLogExporter.mockImplementationOnce(() => {
+      throw new Error('invalid URL');
+    });
+
+    const { getByText } = render(
+      <MemoryRouter initialEntries={['/nodes']}>
+        <RoutePatternProvider>
+          <PageViewTracker />
+          <Routes>
+            <Route path="/nodes" element={<p>nodes</p>} />
+          </Routes>
+        </RoutePatternProvider>
+      </MemoryRouter>,
+    );
+
+    expect(getByText('nodes')).toBeTruthy();
+  });
 });

@@ -26,8 +26,14 @@ export function PageViewTracker() {
   const [logger, setLogger] = useState<Logger | null>(null);
 
   useEffect(() => {
-    const provider = createPageViewLoggerProvider();
-    setLogger(provider.getLogger(SCOPE_NAME));
+    let provider: LoggerProvider;
+    try {
+      provider = createPageViewLoggerProvider();
+      setLogger(provider.getLogger(SCOPE_NAME));
+    } catch {
+      // Telemetry must never break the UI.
+      return;
+    }
 
     const flushWhenHidden = () => {
       if (document.visibilityState === 'hidden') {
