@@ -29,8 +29,9 @@ Overview:
 """
 
 import datetime
+import subprocess
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from buildchain import builder
 from buildchain import config
@@ -49,9 +50,7 @@ def task_images() -> types.TaskDict:
         "task_dep": [
             "_image_mkdir_root",
             "_image_pull",
-            # NOTE: Disabled in 134.0: the boot cache feature is not complete yet.
-            # It comes back in 136.0.
-            # "_image_boot_cache_context",
+            "_image_boot_cache_context",
             "_image_build",
             "_image_dedup_layers",
         ],
@@ -122,7 +121,86 @@ def task__image_dedup_layers() -> types.TaskDict:
     return task
 
 
+def task_check_image_pins() -> types.TaskDict:
+    """Check that the pinned image digests match their tags upstream.
+
+    With `--base <revision>`, only the images whose pin changed since that git
+    revision are checked: a tag re-pushed upstream must not fail the check of
+    an unrelated change, since the build pulls the pinned digest anyway.
+    """
+    return {
+        "title": lambda _: f"{'CHECK PINS': <{constants.CMD_WIDTH}} images",
+        "actions": [_check_image_pins],
+        "params": [
+            {
+                "name": "base",
+                "long": "base",
+                "type": str,
+                "default": "",
+                "help": "only check the images whose pin changed since this revision",
+            }
+        ],
+        "task_dep": ["check_for:git", "check_for:skopeo"],
+        "uptodate": [False],
+        "verbosity": 2,
+    }
+
+
 # Helpers {{{
+def _check_image_pins(base: str) -> bool:
+    """Check that the tag of each image points to its pinned digest upstream."""
+    to_check = list(TO_PULL.values())
+    if base:
+        previous = _image_pins_at(base)
+        to_check = [
+            img
+            for img in to_check
+            if previous.get(img.name) != (img.version, img.digest)
+        ]
+        if not to_check:
+            print(f"No image pin changed since {base}.")
+    mismatches = 0
+    for img in to_check:
+        upstream = img.digest_of_tag()
+        if upstream == img.digest:
+            print(f"OK        {img.remote_fullname}")
+        else:
+            mismatches += 1
+            print(
+                f"MISMATCH  {img.remote_fullname} points to {upstream}, "
+                f"but {img.digest} is pinned"
+            )
+    return mismatches == 0
+
+
+def _image_pins_at(revision: str) -> Dict[str, Tuple[str, Optional[str]]]:
+    """Return the version and digest of each image at a git revision.
+
+    `versions.py` is kept valid in a standalone context, so its copy at that
+    revision runs as is.
+    """
+    path = Path(versions.__file__).resolve().relative_to(constants.ROOT)
+    result = subprocess.run(
+        [config.ExtCommand.GIT.value, "show", f"{revision}:{path}"],
+        capture_output=True,
+        check=False,
+        cwd=constants.ROOT,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"cannot read {path} at {revision}: {result.stderr}")
+    namespace: Dict[str, Any] = {
+        "__name__": "versions_at_revision",
+        "__file__": versions.__file__,
+    }
+    # pylint: disable-next=exec-used
+    exec(compile(result.stdout, f"{revision}:{path}", "exec"), namespace)
+    return {
+        image.name: (image.version, image.digest)
+        for image in namespace["CONTAINER_IMAGES"]
+    }
+
+
 def _get_image_info(name: str) -> versions.Image:
     """Retrieve an `Image` information by name from the versions listing."""
     try:
@@ -243,6 +321,7 @@ def _local_image(name: str, **kwargs: Any) -> targets.LocalImage:
     kwargs.setdefault("destination", constants.ISO_IMAGE_ROOT)
     kwargs.setdefault("dockerfile", constants.ROOT / "images" / name / "Dockerfile")
     kwargs.setdefault("save_on_disk", True)
+    kwargs.setdefault("repository", constants.METALK8S_REPOSITORY)
     kwargs.setdefault("task_dep", []).append("_image_mkdir_root")
 
     return targets.LocalImage(
@@ -258,9 +337,9 @@ TO_PULL: Dict[str, targets.RemoteImage] = {}
 
 IMGS_PER_REPOSITORY: Dict[str, List[str]] = {
     constants.CALICO_REPOSITORY: [
-        "calico-cni",
+        "calico",
         "calico-node",
-        "calico-kube-controllers",
+        "calico-third-party-cni-plugins",
     ],
     constants.COREDNS_REPOSITORY: [
         "coredns",
@@ -328,20 +407,23 @@ IMGS_PER_REPOSITORY: Dict[str, List[str]] = {
         "crl-operator",
         "disk-management-agent",
         "file-reflector",
+        "image-cache-agent",
         "node-warden-operator",
+        "metalk8s-registry-operator",
+        "metalk8s-registry-node-agent",
+        "static-oci-registry",
     ],
 }
 
 REMOTE_NAMES: Dict[str, str] = {
-    "calico-cni": "cni",
     "calico-node": "node",
-    "calico-kube-controllers": "kube-controllers",
+    "calico-third-party-cni-plugins": "third-party-cni-plugins",
     "nginx-ingress-controller": "controller",
 }
 
 SAVE_AS: Dict[str, List[targets.ImageSaveFormat]] = {
-    "pause": [targets.SaveAsTar(), targets.SaveAsLayers()],
-    "nginx": [targets.SaveAsTar(), targets.SaveAsLayers()],
+    "pause": [targets.SaveAsTar(), targets.SaveAsLayers(), targets.SaveAsOCILayout()],
+    "nginx": [targets.SaveAsTar(), targets.SaveAsLayers(), targets.SaveAsOCILayout()],
 }
 
 for repo, images in IMGS_PER_REPOSITORY.items():
@@ -358,34 +440,46 @@ for repo, images in IMGS_PER_REPOSITORY.items():
 # This is the authoritative list; keep it in sync with what a node of that role
 # needs to boot. A name that is not pulled fails the build immediately.
 BOOT_CACHE_VARIANTS: Dict[str, List[str]] = {
+    # A node gets every variant its roles call for. Each one lists only what
+    # the worker variant does not already carry, since every node is a worker.
     "control-plane": [
-        # Pinned as the containerd sandbox image: without it the kubelet
-        # creates no sandbox, so not even the static pods below would start.
-        "pause",
-        "etcd",
         "kube-apiserver",
         "kube-controller-manager",
         "kube-scheduler",
         "coredns",
-        "kube-proxy",
-        "calico-cni",
-        "calico-node",
-        "calico-kube-controllers",
     ],
+    # Apart from the control plane: a node can hold the etcd role alone.
+    "etcd": [
+        "etcd",
+    ],
+    # Every node is a worker, and this is what lets one come back after it
+    # lost its images while the registry is unreachable.
     "worker": [
+        # Pinned as the containerd sandbox image: without it the kubelet
+        # creates no sandbox, so not even a static pod would start.
         "pause",
-        # The agent the registry operator runs to write the containerd mirror
-        # configuration on every node: a worker that has both the sandbox image
-        # and this one can boot and reach a registry.
+        # The `apiserver-proxy` static pod: the kubelet reaches the API server
+        # through it.
+        "nginx",
+        # calico-node reaches the API server through the `kubernetes`
+        # ClusterIP, and the `kube-proxy` pod has an init container on
+        # `alpine`.
+        "kube-proxy",
+        "alpine",
+        # The calico-node init containers write the CNI config and plugins;
+        # `calico` also runs `calico-kube-controllers`.
+        "calico",
+        "calico-third-party-cni-plugins",
+        "calico-node",
+        # Writes the containerd mirror configuration of the registry. It is
+        # not in the host network, so it needs the CNI above.
         "file-reflector",
     ],
-    # The registry variant waits on images the buildchain does not carry yet:
-    #
-    # "registry": ["registry-operator", "registry-server",
-    #              "registry-node-agent"],
-    #
-    # Uncomment a variant once its images are pulled or built here: everything
-    # else (context, image, archive) follows from this listing.
+    "registry": [
+        "metalk8s-registry-operator",
+        "static-oci-registry",
+        "metalk8s-registry-node-agent",
+    ],
 }
 
 TO_BUILD: Tuple[targets.LocalImage, ...] = (
@@ -480,10 +574,7 @@ TO_BUILD: Tuple[targets.LocalImage, ...] = (
             "VERSION": versions.VERSION,
         },
     ),
-)
-# NOTE: Disabled in 134.0: the boot cache feature is not complete yet.
-# It comes back in 136.0.
-# + tuple(_boot_cache_image(variant) for variant in BOOT_CACHE_VARIANTS)
+) + tuple(_boot_cache_image(variant) for variant in BOOT_CACHE_VARIANTS)
 # }}}
 
 

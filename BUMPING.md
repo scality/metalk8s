@@ -83,10 +83,16 @@ REPO_NAME=prometheus-community
 REPO_URL=https://prometheus-community.github.io/helm-charts
 ```
 
-NB: thanos chart is updated at the same time
+NB: thanos chart is updated at the same time. The Thanos image tag is not
+taken from the chart, it is pinned in `charts/thanos.yaml` (`image.tag`), to
+keep in sync with `buildchain/buildchain/versions.py`.
 
 After the first failed build, rules.json and alerting_rules.json from
 `$ARTIFACTS_URL/alert_rules` and place them in `tools/rule_extractor` folder.
+
+If the chart adds or removes Grafana dashboards, update
+`tests/post/steps/files/grafana_dashboard_uids.json` (title and `uid` of each
+dashboard), otherwise the post-install tests fail.
 
 **k8s-sidecar cross-dependency**: kube-prometheus-stack bundles `k8s-sidecar`
 (the Grafana sidecar for dashboard/datasource discovery). The Loki chart also
@@ -144,6 +150,13 @@ A few tips to bump image versions and SHAs:
  - the registry for an image can be found by parsing `constants.py` and `image.py`.
  - when the registry is known, the SHA for the new version can be fetched:
    ```gcrane digest $registry/$image:$tag```
+ - every pulled image needs its digest: the build pulls images by digest only,
+   so an upstream re-push of the tag does not change what ships. Use the digest
+   `gcrane digest` prints without `--platform`, the one of the multi-arch index.
+ - CI checks that the tag of each image whose pin changed points to its digest.
+   To run the check locally, against the development branch:
+   ```./doit.sh check_image_pins --base origin/development/<version>```
+   Without `--base`, it checks every image.
 
 ## Operator-sdk and Go version
 
@@ -262,6 +275,28 @@ New `.patch` files in the patches directory are automatically picked up.
 4. Check `config/rbac/role.yaml` for RBAC completeness
 5. Check `deploy/manifests.yaml` for correct Jinja templates
 6. Remove backup: `rm -rf <operator>.bak/`
+
+## Kubernetes
+
+1. In `buildchain/buildchain/versions.py`, set `K8S_VERSION_MAJOR`,
+   `K8S_VERSION_MINOR` and `K8S_VERSION_PATCH`. Nothing else to edit for the
+   packages: `kubelet` and `kubectl` are pinned to this version, and the build
+   fetches them from the official Kubernetes RPM repository.
+2. In the same `buildchain/buildchain/versions.py`, update the digests of the
+   control-plane images (`kube-apiserver`, `kube-controller-manager`,
+   `kube-scheduler`, `kube-proxy`):
+   ```gcrane digest registry.k8s.io/$image:v$K8S_VERSION```
+3. Read the changelogs of every minor version crossed, and adapt the salt
+   states to removed flags, removed APIs and changed defaults (kubelet, for
+   one, does not start with an unknown flag).
+4. Check that the `kubectl` commands in `docs/` still work.
+5. Regenerate `KUBE_REMOVED_FEATURE_GATES` and `KUBE_LOCKED_FEATURE_GATES` in
+   `salt/_runners/metalk8s_checks.py`, which the upgrade prechecks use to
+   refuse feature gates the new kube-apiserver no longer accepts. `$FROM` is
+   the Kubernetes version of the previous MetalK8s version, and `$K8S_VERSION` is the new one:
+   ```
+   python3 tools/kube-feature-gates/generate.py $FROM $K8S_VERSION
+   ```
 
 ## Calico
 

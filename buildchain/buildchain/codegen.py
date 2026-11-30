@@ -4,12 +4,11 @@
 """Tasks for code generation."""
 
 import shlex
-from typing import Callable, Iterator, Tuple, Dict
+from typing import Callable, Iterator, Tuple
 
 import doit  # type: ignore
 
 from buildchain import constants
-from buildchain import targets
 from buildchain import types
 from buildchain import utils
 
@@ -18,6 +17,21 @@ def task_codegen() -> Iterator[types.TaskDict]:
     """Run the code generation tools."""
     for create_codegen_task in CODEGEN:
         yield create_codegen_task()
+
+
+def task__chart_render_env() -> types.TaskDict:
+    """Create the chart-render tox env used by the render tasks.
+
+    The render tasks run in parallel: if the env does not exist yet, they would
+    all create it at the same time and fail.
+    """
+    return {
+        "title": lambda _: f"{'TOX ENV': <{constants.CMD_WIDTH}} chart-render",
+        "actions": [
+            doit.action.CmdAction("tox -e chart-render --notest", cwd=constants.ROOT)
+        ],
+        "task_dep": ["check_for:tox"],
+    }
 
 
 def codegen_metalk8s_operator() -> types.TaskDict:
@@ -69,7 +83,7 @@ def codegen_chart_dex() -> types.TaskDict:
 
     file_dep = list(utils.git_ls(chart_dir))
     file_dep.append(value_file)
-    file_dep.append(constants.CHART_RENDER_SCRIPT)
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     return {
         "name": "chart_dex",
@@ -77,7 +91,7 @@ def codegen_chart_dex() -> types.TaskDict:
         "doc": codegen_chart_dex.__doc__,
         "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT)],
         "file_dep": file_dep,
-        "task_dep": ["check_for:tox", "check_for:helm"],
+        "task_dep": ["_chart_render_env", "check_for:helm"],
     }
 
 
@@ -98,7 +112,7 @@ def codegen_chart_fluent_bit() -> types.TaskDict:
 
     file_dep = list(utils.git_ls(chart_dir))
     file_dep.append(value_file)
-    file_dep.append(constants.CHART_RENDER_SCRIPT)
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     return {
         "name": "chart_fluent-bit",
@@ -106,7 +120,7 @@ def codegen_chart_fluent_bit() -> types.TaskDict:
         "doc": codegen_chart_fluent_bit.__doc__,
         "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT)],
         "file_dep": file_dep,
-        "task_dep": ["check_for:tox", "check_for:helm"],
+        "task_dep": ["_chart_render_env", "check_for:helm"],
     }
 
 
@@ -116,7 +130,7 @@ def codegen_chart_ingress_nginx() -> types.TaskDict:
     ingress_nginx_namespace = "metalk8s-ingress"
     actions = []
     file_dep = list(utils.git_ls(chart_dir))
-    file_dep.append(constants.CHART_RENDER_SCRIPT)
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     # Workload Plane Ingress
     target_sls = (
@@ -160,7 +174,7 @@ def codegen_chart_ingress_nginx() -> types.TaskDict:
         "doc": codegen_chart_ingress_nginx.__doc__,
         "actions": actions,
         "file_dep": file_dep,
-        "task_dep": ["check_for:tox", "check_for:helm"],
+        "task_dep": ["_chart_render_env", "check_for:helm"],
     }
 
 
@@ -190,13 +204,15 @@ def codegen_chart_kube_prometheus_stack() -> types.TaskDict:
         "--patch 'PrometheusRule,metalk8s-monitoring,"
         "prometheus-operator-etcd,"
         'spec:groups:0:rules:11:for,"30m"\' '
+        "--patch 'Deployment,metalk8s-monitoring,prometheus-operator-grafana,"
+        'spec:replicas,"__var__(grafana.spec.deployment.replicas)"\' '
         f"--drop-prometheus-rules {drop_rule_file} "
         f"--output {target_sls}"
     )
 
     file_dep = list(utils.git_ls(chart_dir))
     file_dep.append(value_file)
-    file_dep.append(constants.CHART_RENDER_SCRIPT)
+    file_dep.extend(constants.RENDER_SCRIPTS)
     file_dep.append(drop_rule_file)
 
     return {
@@ -205,7 +221,7 @@ def codegen_chart_kube_prometheus_stack() -> types.TaskDict:
         "doc": codegen_chart_kube_prometheus_stack.__doc__,
         "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT)],
         "file_dep": file_dep,
-        "task_dep": ["check_for:tox", "check_for:helm"],
+        "task_dep": ["_chart_render_env", "check_for:helm"],
     }
 
 
@@ -226,7 +242,7 @@ def codegen_chart_loki() -> types.TaskDict:
 
     file_dep = list(utils.git_ls(chart_dir))
     file_dep.append(value_file)
-    file_dep.append(constants.CHART_RENDER_SCRIPT)
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     return {
         "name": "chart_loki",
@@ -234,7 +250,7 @@ def codegen_chart_loki() -> types.TaskDict:
         "doc": codegen_chart_loki.__doc__,
         "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT)],
         "file_dep": file_dep,
-        "task_dep": ["check_for:tox", "check_for:helm"],
+        "task_dep": ["_chart_render_env", "check_for:helm"],
     }
 
 
@@ -253,7 +269,7 @@ def codegen_chart_node_problem_detector() -> types.TaskDict:
 
     file_dep = list(utils.git_ls(chart_dir))
     file_dep.append(value_file)
-    file_dep.append(constants.CHART_RENDER_SCRIPT)
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     return {
         "name": "chart_node-problem-detector",
@@ -261,7 +277,7 @@ def codegen_chart_node_problem_detector() -> types.TaskDict:
         "doc": codegen_chart_node_problem_detector.__doc__,
         "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT)],
         "file_dep": file_dep,
-        "task_dep": ["check_for:tox", "check_for:helm"],
+        "task_dep": ["_chart_render_env", "check_for:helm"],
     }
 
 
@@ -280,7 +296,7 @@ def codegen_chart_prometheus_adapter() -> types.TaskDict:
 
     file_dep = list(utils.git_ls(chart_dir))
     file_dep.append(value_file)
-    file_dep.append(constants.CHART_RENDER_SCRIPT)
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     return {
         "name": "chart_prometheus-adapter",
@@ -288,7 +304,7 @@ def codegen_chart_prometheus_adapter() -> types.TaskDict:
         "doc": codegen_chart_prometheus_adapter.__doc__,
         "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT)],
         "file_dep": file_dep,
-        "task_dep": ["check_for:tox", "check_for:helm"],
+        "task_dep": ["_chart_render_env", "check_for:helm"],
     }
 
 
@@ -311,7 +327,7 @@ def codegen_chart_thanos() -> types.TaskDict:
 
     file_dep = list(utils.git_ls(chart_dir))
     file_dep.append(value_file)
-    file_dep.append(constants.CHART_RENDER_SCRIPT)
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     return {
         "name": "chart_thanos",
@@ -319,228 +335,225 @@ def codegen_chart_thanos() -> types.TaskDict:
         "doc": codegen_chart_thanos.__doc__,
         "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT)],
         "file_dep": file_dep,
-        "task_dep": ["check_for:tox", "check_for:helm"],
+        "task_dep": ["_chart_render_env", "check_for:helm"],
     }
 
 
 def codegen_chart_cert_manager() -> types.TaskDict:
     """Generate the SLS file for Cert-Manager using the chart render script."""
     target_sls = constants.ROOT / "salt/metalk8s/addons/cert-manager/deployed/chart.sls"
+    sm_sls = (
+        constants.ROOT
+        / "salt/metalk8s/addons/cert-manager/deployed/monitoring/servicemonitor.sls"
+    )
     chart_dir = constants.CHART_ROOT / "cert-manager"
     value_file = constants.CHART_ROOT / "cert-manager.yaml"
-    cmd = (
+
+    chart_cmd = (
         f"{constants.CHART_RENDER_CMD} cert-manager {value_file} {chart_dir} "
         "--namespace metalk8s-certs "
+        "--remove-manifest ServiceMonitor cert-manager "
         f"--output {target_sls}"
+    )
+
+    sm_cmd = (
+        f"{constants.CHART_RENDER_CMD} cert-manager {value_file} {chart_dir} "
+        "--namespace metalk8s-certs "
+        "--keep-manifest ServiceMonitor cert-manager "
+        f"--output {sm_sls}"
     )
 
     file_dep = list(utils.git_ls(chart_dir))
     file_dep.append(value_file)
-    file_dep.append(constants.CHART_RENDER_SCRIPT)
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     return {
         "name": "chart_cert-manager",
         "title": utils.title_with_subtask_name("CODEGEN"),
         "doc": codegen_chart_cert_manager.__doc__,
-        "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT)],
+        "actions": [
+            doit.action.CmdAction(chart_cmd, cwd=constants.ROOT),
+            doit.action.CmdAction(sm_cmd, cwd=constants.ROOT),
+        ],
+        "targets": [target_sls, sm_sls],
         "file_dep": file_dep,
-        "task_dep": ["check_for:tox", "check_for:helm"],
+        "task_dep": ["_chart_render_env", "check_for:helm"],
     }
 
 
-def task_get_codegen_kustomize_crl_operator() -> types.TaskDict:
-    """Generate the kustomize manifests output for the CRL Operator."""
-    kustomize_dir = constants.ROOT / "kustomizes/crl-operator"
+def codegen_kustomize_metalk8s_registry_operator() -> types.TaskDict:
+    """Generate the SLS files for the Registry Operator.
 
-    cmd = f"kustomize build {kustomize_dir}"
+    The Registry Operator is deployed as a core component, before
+    prometheus-operator installs the ServiceMonitor resource definition,
+    so its ServiceMonitor goes to a separate SLS applied once that
+    definition exists.
+    """
+    kustomize_dir = constants.KUSTOMIZE_ROOT / "metalk8s-registry-operator"
+    deployed_dir = (
+        constants.ROOT / "salt/metalk8s/addons/metalk8s-registry-operator/deployed"
+    )
+    target_sls = deployed_dir / "chart.sls"
+    sm_sls = deployed_dir / "servicemonitor.sls"
+    service_monitor = [
+        "ServiceMonitor",
+        "metalk8s-registry-operator-controller-manager-metrics-monitor",
+    ]
+
+    render_cmd = [*constants.KUSTOMIZE_RENDER_CMD, str(kustomize_dir)]
+    chart_cmd = [*render_cmd, "--remove-manifest", *service_monitor]
+    sm_cmd = [*render_cmd, "--keep-manifest", *service_monitor]
+
+    file_dep = list(utils.git_ls(kustomize_dir))
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     return {
-        "doc": task_get_codegen_kustomize_crl_operator.__doc__,
-        "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT, save_out="stdout")],
-        "file_dep": list(utils.git_ls(kustomize_dir)),
-        "task_dep": ["check_for:kustomize"],
-    }
-
-
-def task_transform_codegen_kustomize_crl_operator() -> types.TaskDict:
-    """Transform the kustomize manifests output for the CRL Operator."""
-
-    def _transform(stdout: str) -> Dict[str, str]:
-        """Transform the kustomize output."""
-        # Note: We have to replace the namespace 'crl-operator-system' by
-        # 'metalk8s-certs' as kustomize does not allow easily to patch every
-        # occurrence in "custom resources fields" like Certificate dnsNames.
-        return {
-            "output": stdout.strip().replace("crl-operator-system", "metalk8s-certs")
-        }
-
-    return {
-        "doc": task_transform_codegen_kustomize_crl_operator.__doc__,
-        "actions": [_transform],
-        "task_dep": ["get_codegen_kustomize_crl_operator"],
-        "getargs": {
-            "stdout": ("get_codegen_kustomize_crl_operator", "stdout"),
-        },
+        "name": "kustomize_metalk8s-registry-operator",
+        "title": utils.title_with_subtask_name("CODEGEN"),
+        "doc": codegen_kustomize_metalk8s_registry_operator.__doc__,
+        "actions": [
+            doit.action.CmdAction(
+                shlex.join([*chart_cmd, "--output", str(target_sls)]),
+                cwd=constants.ROOT,
+            ),
+            doit.action.CmdAction(
+                shlex.join([*sm_cmd, "--output", str(sm_sls)]), cwd=constants.ROOT
+            ),
+        ],
+        "targets": [target_sls, sm_sls],
+        "file_dep": file_dep,
+        "task_dep": ["_chart_render_env", "check_for:kustomize"],
     }
 
 
 def codegen_kustomize_crl_operator() -> types.TaskDict:
     """Generate the SLS file for the CRL Operator."""
+    kustomize_dir = constants.KUSTOMIZE_ROOT / "crl-operator"
     target_sls = constants.ROOT / "salt/metalk8s/addons/crl-operator/deployed/chart.sls"
-    template_file = constants.ROOT / "kustomizes/template.sls.in"
+    # kustomize does not set the namespace in custom resource fields,
+    # like the Certificate dnsNames.
+    cmd = [
+        *constants.KUSTOMIZE_RENDER_CMD,
+        str(kustomize_dir),
+        "--replace",
+        "crl-operator-system",
+        "metalk8s-certs",
+        "--output",
+        str(target_sls),
+    ]
 
-    tpl_task = targets.TemplateFile(
-        task_name="kustomize_crl-operator",
-        source=template_file,
-        destination=target_sls,
-    )
-    tpl_task_dict = tpl_task.task
-    tpl_task_dict.update(
-        {
-            "title": utils.title_with_subtask_name("CODEGEN"),
-            "task_dep": ["transform_codegen_kustomize_crl_operator"],
-            "getargs": {
-                "Manifests": ("transform_codegen_kustomize_crl_operator", "output"),
-            },
-        }
-    )
-    return tpl_task_dict
-
-
-def task_get_codegen_kustomize_disk_management_agent() -> types.TaskDict:
-    """Generate the kustomize manifests output for the Disk Management Agent."""
-    kustomize_dir = constants.ROOT / "kustomizes/disk-management-agent"
-
-    cmd = f"kustomize build {kustomize_dir}"
+    file_dep = list(utils.git_ls(kustomize_dir))
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     return {
-        "doc": task_get_codegen_kustomize_disk_management_agent.__doc__,
-        "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT, save_out="stdout")],
-        "file_dep": list(utils.git_ls(kustomize_dir)),
-        "task_dep": ["check_for:kustomize"],
-    }
-
-
-def task_transform_codegen_kustomize_disk_management_agent() -> types.TaskDict:
-    """Transform the kustomize manifests output for the Disk Management Agent."""
-
-    def _transform(stdout: str) -> Dict[str, str]:
-        """Transform the kustomize output."""
-        # Note: We have to replace the namespace 'disk-management-agent-system' by
-        # 'metalk8s-storage-management' as kustomize does not allow easily to patch
-        # every occurrence in "custom resources fields" like Certificate dnsNames.
-        return {
-            "output": stdout.strip()
-            .replace("disk-management-agent-system", "metalk8s-storage-management")
-            .replace(
-                "SERVICE_NAME.SERVICE_NAMESPACE",
-                "disk-management-agent-metrics-service.metalk8s-storage-management",
-            )
-        }
-
-    return {
-        "doc": task_transform_codegen_kustomize_disk_management_agent.__doc__,
-        "actions": [_transform],
-        "task_dep": ["get_codegen_kustomize_disk_management_agent"],
-        "getargs": {
-            "stdout": ("get_codegen_kustomize_disk_management_agent", "stdout"),
-        },
+        "name": "kustomize_crl-operator",
+        "title": utils.title_with_subtask_name("CODEGEN"),
+        "doc": codegen_kustomize_crl_operator.__doc__,
+        "actions": [doit.action.CmdAction(shlex.join(cmd), cwd=constants.ROOT)],
+        "targets": [target_sls],
+        "file_dep": file_dep,
+        "task_dep": ["_chart_render_env", "check_for:kustomize"],
     }
 
 
 def codegen_kustomize_disk_management_agent() -> types.TaskDict:
     """Generate the SLS file for the Disk Management Agent."""
+    kustomize_dir = constants.KUSTOMIZE_ROOT / "disk-management-agent"
     target_sls = (
         constants.ROOT / "salt/metalk8s/addons/disk-management-agent/deployed/chart.sls"
     )
-    template_file = constants.ROOT / "kustomizes/template.sls.in"
+    # kustomize does not set the namespace in custom resource fields,
+    # like the Certificate dnsNames.
+    # The namespace is replaced before the placeholder, which uses the final one.
+    cmd = [
+        *constants.KUSTOMIZE_RENDER_CMD,
+        str(kustomize_dir),
+        "--replace",
+        "disk-management-agent-system",
+        "metalk8s-storage-management",
+        "--replace",
+        "SERVICE_NAME.SERVICE_NAMESPACE",
+        "disk-management-agent-metrics-service.metalk8s-storage-management",
+        "--output",
+        str(target_sls),
+    ]
 
-    tpl_task = targets.TemplateFile(
-        task_name="kustomize_disk-management-agent",
-        source=template_file,
-        destination=target_sls,
-    )
-    tpl_task_dict = tpl_task.task
-    tpl_task_dict.update(
-        {
-            "title": utils.title_with_subtask_name("CODEGEN"),
-            "task_dep": ["transform_codegen_kustomize_disk_management_agent"],
-            "getargs": {
-                "Manifests": (
-                    "transform_codegen_kustomize_disk_management_agent",
-                    "output",
-                ),
-            },
-        }
-    )
-    return tpl_task_dict
-
-
-def task_get_codegen_kustomize_node_warden_operator() -> types.TaskDict:
-    """Generate the kustomize manifests output for the Node Warden Operator."""
-    kustomize_dir = constants.ROOT / "kustomizes/node-warden-operator"
-
-    cmd = f"kustomize build {kustomize_dir}"
+    file_dep = list(utils.git_ls(kustomize_dir))
+    file_dep.extend(constants.RENDER_SCRIPTS)
 
     return {
-        "doc": task_get_codegen_kustomize_node_warden_operator.__doc__,
-        "actions": [doit.action.CmdAction(cmd, cwd=constants.ROOT, save_out="stdout")],
-        "file_dep": list(utils.git_ls(kustomize_dir)),
-        "task_dep": ["check_for:kustomize"],
-    }
-
-
-def task_transform_codegen_kustomize_node_warden_operator() -> types.TaskDict:
-    """Transform the kustomize manifests output for the Node Warden Operator."""
-
-    def _transform(stdout: str) -> Dict[str, str]:
-        """Transform the kustomize output."""
-        # Note: We have to replace the namespace 'node-warden-operator-system' by
-        # 'metalk8s-monitoring' and fill the metrics Certificate dnsNames placeholder
-        # as kustomize does not allow easily to patch every occurrence in "custom
-        # resources fields" like Certificate dnsNames.
-        return {
-            "output": stdout.strip().replace(
-                "node-warden-operator-system", "metalk8s-monitoring"
-            )
-        }
-
-    return {
-        "doc": task_transform_codegen_kustomize_node_warden_operator.__doc__,
-        "actions": [_transform],
-        "task_dep": ["get_codegen_kustomize_node_warden_operator"],
-        "getargs": {
-            "stdout": ("get_codegen_kustomize_node_warden_operator", "stdout"),
-        },
+        "name": "kustomize_disk-management-agent",
+        "title": utils.title_with_subtask_name("CODEGEN"),
+        "doc": codegen_kustomize_disk_management_agent.__doc__,
+        "actions": [doit.action.CmdAction(shlex.join(cmd), cwd=constants.ROOT)],
+        "targets": [target_sls],
+        "file_dep": file_dep,
+        "task_dep": ["_chart_render_env", "check_for:kustomize"],
     }
 
 
 def codegen_kustomize_node_warden_operator() -> types.TaskDict:
     """Generate the SLS file for the Node Warden Operator."""
+    kustomize_dir = constants.KUSTOMIZE_ROOT / "node-warden-operator"
     target_sls = (
         constants.ROOT / "salt/metalk8s/addons/node-warden-operator/deployed/chart.sls"
     )
-    template_file = constants.ROOT / "kustomizes/template.sls.in"
+    # kustomize does not set the namespace in custom resource fields,
+    # like the Certificate dnsNames.
+    cmd = [
+        *constants.KUSTOMIZE_RENDER_CMD,
+        str(kustomize_dir),
+        "--replace",
+        "node-warden-operator-system",
+        "metalk8s-monitoring",
+        "--output",
+        str(target_sls),
+    ]
 
-    tpl_task = targets.TemplateFile(
-        task_name="kustomize_node-warden-operator",
-        source=template_file,
-        destination=target_sls,
+    file_dep = list(utils.git_ls(kustomize_dir))
+    file_dep.extend(constants.RENDER_SCRIPTS)
+
+    return {
+        "name": "kustomize_node-warden-operator",
+        "title": utils.title_with_subtask_name("CODEGEN"),
+        "doc": codegen_kustomize_node_warden_operator.__doc__,
+        "actions": [doit.action.CmdAction(shlex.join(cmd), cwd=constants.ROOT)],
+        "targets": [target_sls],
+        "file_dep": file_dep,
+        "task_dep": ["_chart_render_env", "check_for:kustomize"],
+    }
+
+
+def codegen_kustomize_image_cache_agent() -> types.TaskDict:
+    """Generate the SLS file for the Image Cache Agent."""
+    kustomize_dir = constants.KUSTOMIZE_ROOT / "image-cache-agent"
+    target_sls = (
+        constants.ROOT / "salt/metalk8s/addons/image-cache-agent/deployed/chart.sls"
     )
-    tpl_task_dict = tpl_task.task
-    tpl_task_dict.update(
-        {
-            "title": utils.title_with_subtask_name("CODEGEN"),
-            "task_dep": ["transform_codegen_kustomize_node_warden_operator"],
-            "getargs": {
-                "Manifests": (
-                    "transform_codegen_kustomize_node_warden_operator",
-                    "output",
-                ),
-            },
-        }
-    )
-    return tpl_task_dict
+    # kustomize does not set the namespace in custom resource fields,
+    # like the Certificate dnsNames.
+    cmd = [
+        *constants.KUSTOMIZE_RENDER_CMD,
+        str(kustomize_dir),
+        "--replace",
+        "image-cache-agent-system",
+        "metalk8s-image-cache",
+        "--output",
+        str(target_sls),
+    ]
+
+    file_dep = list(utils.git_ls(kustomize_dir))
+    file_dep.extend(constants.RENDER_SCRIPTS)
+
+    return {
+        "name": "kustomize_image-cache-agent",
+        "title": utils.title_with_subtask_name("CODEGEN"),
+        "doc": codegen_kustomize_image_cache_agent.__doc__,
+        "actions": [doit.action.CmdAction(shlex.join(cmd), cwd=constants.ROOT)],
+        "targets": [target_sls],
+        "file_dep": file_dep,
+        "task_dep": ["_chart_render_env", "check_for:kustomize"],
+    }
 
 
 # List of available code generation tasks.
@@ -557,8 +570,10 @@ CODEGEN: Tuple[Callable[[], types.TaskDict], ...] = (
     codegen_chart_thanos,
     codegen_chart_cert_manager,
     codegen_kustomize_crl_operator,
+    codegen_kustomize_metalk8s_registry_operator,
     codegen_kustomize_disk_management_agent,
     codegen_kustomize_node_warden_operator,
+    codegen_kustomize_image_cache_agent,
 )
 
 
