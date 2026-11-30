@@ -38,7 +38,7 @@ archive. Those files should be organized as follows::
        │   └── some_crd.yaml
        └── role.yaml
 
-Most of these files are generated when using the Operator SDK.
+Most of these files are generated when using Kubebuilder.
 
 Monitoring
 ^^^^^^^^^^
