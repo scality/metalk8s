@@ -471,7 +471,9 @@ def install_kubebuilder(cfg: dict[str, Any]) -> None:
 
     if _KUBEBUILDER_BIN.exists():
         result = run([str(_KUBEBUILDER_BIN), "version"], cfg, capture=True, check=False)
-        if f'"{version.lstrip("v")}"' in result.stdout:
+        # 4.6.0 prints `KubeBuilderVersion:"4.6.0"`, 4.16.0 `KubeBuilder: v4.16.0`
+        match = re.search(r'KubeBuilder(?:Version)?:\s*"?v?([^"\s,]+)', result.stdout)
+        if match and match.group(1) == version.lstrip("v"):
             log_info("Already installed")
             return
 

@@ -38,7 +38,7 @@ def codegen_metalk8s_operator() -> types.TaskDict:
     """Generate Go code for the MetalK8s Operator using the Operator SDK Makefile."""
     cwd = constants.METALK8S_OPERATOR_ROOT
     actions = []
-    for cmd in constants.METALK8S_OPERATOR_SDK_GENERATE_CMDS:
+    for cmd in constants.METALK8S_OPERATOR_GENERATE_CMDS:
         actions.append(doit.action.CmdAction(" ".join(map(shlex.quote, cmd)), cwd=cwd))
 
     return {
@@ -55,7 +55,7 @@ def codegen_storage_operator() -> types.TaskDict:
     """Generate Go code for the Storage Operator using the Operator SDK Makefile."""
     cwd = constants.STORAGE_OPERATOR_ROOT
     actions = []
-    for cmd in constants.STORAGE_OPERATOR_SDK_GENERATE_CMDS:
+    for cmd in constants.STORAGE_OPERATOR_GENERATE_CMDS:
         actions.append(doit.action.CmdAction(" ".join(map(shlex.quote, cmd)), cwd=cwd))
 
     return {

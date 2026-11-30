@@ -13,10 +13,10 @@ Solution Operator guidelines
 
 MetalK8s *Solutions* are a concept mostly centered around the Operator pattern.
 While there is no explicit requirements except the ones described below (see
-:ref:`solution-operator-requirements`), we recommend using the `Operator SDK`_
+:ref:`solution-operator-requirements`), we recommend using Kubebuilder_
 as it will embed best practices from the Kubernetes_ community.
 
-.. _`Operator SDK`: https://github.com/operator-framework/operator-sdk/
+.. _Kubebuilder: https://book.kubebuilder.io/
 .. _Kubernetes: https://kubernetes.io/
 
 
