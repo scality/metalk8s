@@ -82,7 +82,7 @@ awk '
 mv "$CRONS_FILE.tmp" "$CRONS_FILE"
 
 # Escape dots so that e.g. 134.0 does not match 13410
-re() { sed 's/\./\\./g' <<< "$1"; }
+re() { printf '%s' "${1//./\\.}"; }
 sed -i -E "s/\b$(re "$current")\b/$NEW_SHORT_VERSION/g" "$CRONS_FILE"
 sed -i -E "s/\b$(re "$old")\b/$current/g" "$CRONS_FILE"
 
