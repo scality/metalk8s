@@ -1,0 +1,97 @@
+#!/bin/bash
+#
+# Schedule the nightlies, daily builds and nightly retries of a development
+# branch that becomes the default branch, by rotating the versions in
+# crons.yaml:
+#   - entries marked "# current=<PREVIOUS>" now target <NEW>
+#   - entries marked "# old=<OLD>" now target <PREVIOUS>
+#   - <OLD> is no longer scheduled
+#
+# Entries keep their position (and so their cron time); only the version
+# they target changes. Per-branch overrides (`step-name:`) only made sense
+# for the branch they were written for, so they are dropped together with
+# the comment lines right above them.
+#
+# Nothing is changed if <NEW> is already the current version.
+#
+# NOTE: GitHub only runs `schedule:` triggers from the default branch, so
+# this rotation is only effective once the repository default branch is
+# switched to the <NEW> development branch.
+#
+# Inputs (env):
+#   NEW_SHORT_VERSION       version of the branch to schedule (e.g. 137.0)
+#   PREVIOUS_SHORT_VERSION  version expected as current, i.e. the one of
+#                           the current default branch (e.g. 136.0). Leave
+#                           it empty when <NEW> already is the default
+#                           branch: any current version older than <NEW>
+#                           is then accepted.
+#   CRONS_FILE              file to rotate (default .github/workflows/crons.yaml)
+
+set -euo pipefail
+
+: "${NEW_SHORT_VERSION:?}"
+PREVIOUS_SHORT_VERSION=${PREVIOUS_SHORT_VERSION:-}
+CRONS_FILE=${CRONS_FILE:-.github/workflows/crons.yaml}
+
+# All markers of a kind must agree, the helper comments being edited by hand
+markers() {
+  sed -nE "s/^\s*# $1=([0-9.]+)\s*$/\1/p" "$CRONS_FILE" | sort -u
+}
+current=$(markers current)
+old=$(markers old)
+
+if [ "$(wc -w <<< "$current")" -ne 1 ] || [ "$(wc -w <<< "$old")" -ne 1 ]; then
+  echo "Expected a single 'current' and 'old' version in $CRONS_FILE," \
+    "got current='$current' old='$old'" >&2
+  exit 1
+fi
+if [ "$current" = "$NEW_SHORT_VERSION" ]; then
+  echo "$CRONS_FILE already schedules $NEW_SHORT_VERSION (current) and $old (old)"
+  exit 0
+fi
+if [ -n "$PREVIOUS_SHORT_VERSION" ]; then
+  if [ "$current" != "$PREVIOUS_SHORT_VERSION" ]; then
+    echo "$CRONS_FILE schedules $current as current version, expected" \
+      "$PREVIOUS_SHORT_VERSION (or $NEW_SHORT_VERSION if already rotated)" >&2
+    exit 1
+  fi
+elif [ "$(printf '%s\n' "$current" "$NEW_SHORT_VERSION" | sort -V | tail -n 1)" != "$NEW_SHORT_VERSION" ]; then
+  echo "$CRONS_FILE schedules $current as current version, newer than" \
+    "$NEW_SHORT_VERSION" >&2
+  exit 1
+fi
+
+current_count=$(grep -c "# current=$current\s*$" "$CRONS_FILE")
+old_count=$(grep -c "# old=$old\s*$" "$CRONS_FILE")
+
+# Drop per-branch overrides of the matrix entries and the comments
+# describing them
+awk '
+  /^[[:space:]]*include:/ { in_matrix = 1 }
+  /^[[:space:]]*steps:/ { in_matrix = 0 }
+  /^[[:space:]]*#/ { buf = buf $0 "\n"; next }
+  in_matrix && /^[[:space:]]*step-name:/ {
+    sub(/^[[:space:]]*/, "")
+    printf "Dropping override for %s: %s\n", name, $0 > "/dev/stderr"
+    buf = ""; next
+  }
+  in_matrix && /^[[:space:]]*- name:/ { name = $0; sub(/^[[:space:]]*- name: */, "", name) }
+  { printf "%s", buf; buf = ""; print }
+  END { printf "%s", buf }
+' "$CRONS_FILE" > "$CRONS_FILE.tmp"
+mv "$CRONS_FILE.tmp" "$CRONS_FILE"
+
+# Escape dots so that e.g. 134.0 does not match 13410
+re() { sed 's/\./\\./g' <<< "$1"; }
+sed -i -E "s/\b$(re "$current")\b/$NEW_SHORT_VERSION/g" "$CRONS_FILE"
+sed -i -E "s/\b$(re "$old")\b/$current/g" "$CRONS_FILE"
+
+# Sanity checks
+if [ "$(grep -c "# current=$NEW_SHORT_VERSION\s*$" "$CRONS_FILE")" -ne "$current_count" ] ||
+  [ "$(grep -c "# old=$current\s*$" "$CRONS_FILE")" -ne "$old_count" ] ||
+  grep -qF "$old" "$CRONS_FILE"; then
+  echo "Failed to rotate versions in $CRONS_FILE" >&2
+  exit 1
+fi
+
+echo "$CRONS_FILE now schedules $NEW_SHORT_VERSION (current) and $current (old)"

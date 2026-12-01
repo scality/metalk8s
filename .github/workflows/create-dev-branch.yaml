@@ -86,6 +86,12 @@ jobs:
           link="https://github.com/${{ github.repository }}/blob/${{ env.NEW_BRANCH_NAME }}/"
           {
             echo 'COMMENT<<EOF'
+            echo "# Nightlies"
+            echo "Nightlies are not scheduled for ${{ env.NEW_BRANCH_NAME }} yet."
+            echo "When it should become the default branch, run the"
+            echo "**Activate Development Branch** workflow on it, and have a"
+            echo "repository admin switch the default branch to it."
+            echo
             echo "# Mentions of ${{ env.NEW_SHORT_VERSION }} in ${{ env.NEW_BRANCH_NAME }}"
             git grep -rHFn "${{ env.NEW_SHORT_VERSION }}" -- ':!*.svg' | sed -E "s;(.*):([0-9]+):.*;$link\1#L\2;"
             echo EOF
@@ -107,18 +113,10 @@ jobs:
             salt/metalk8s/defaults.yaml
           grep -q "^  previous_major_version: ${{ env.CURRENT_VERSION_MAJOR }}$" \
             salt/metalk8s/defaults.yaml
-      # edit cron jobs
-      - name: bump version in cron jobs
-        run: |
-          current=$(grep -m 1 "# current=" .github/workflows/crons.yaml | sed -E "s/.*# current=//")
-          old=$(grep -m 1 "# old=" .github/workflows/crons.yaml | sed -E "s/.*# old=//")
-          sed -i "s/$current/${{ env.NEW_SHORT_VERSION }}/g" .github/workflows/crons.yaml
-          sed -i "s/$old/$current/g" .github/workflows/crons.yaml
       # push
       - name: push to init branch
         run: |
           git add VERSION
-          git add .github/workflows/crons.yaml
           git add salt/metalk8s/defaults.yaml
           git commit -m "Update version to ${{ env.NEW_SHORT_VERSION }}"
           git push --set-upstream origin ${{ env.INIT_BRANCH_NAME }}
