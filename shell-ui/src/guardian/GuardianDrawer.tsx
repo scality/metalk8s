@@ -11,9 +11,7 @@ import {
 import { MIN_DRAWER_WIDTH, useDrawerWidth } from './useDrawerWidth';
 import { useNavbarHeightEmitter } from './useNavbarHeightEmitter';
 
-// Maps the shell product to the `source` value Guardian filters agents by:
-// the lowercased product name with a `_ui` suffix (ARTESCA -> artesca_ui,
-// RING -> ring_ui).
+// Guardian filters its agents by this source.
 const sourceForProduct = (productName: string): string => `${productName.toLowerCase()}_ui`;
 
 /**
