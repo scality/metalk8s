@@ -5,15 +5,14 @@ import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs
 import { useCurrentRoutePattern } from '@scality/core-ui/dist/components/routes/Routes.component';
 import { useEffect, useState } from 'react';
 
-export const PAGE_VIEW_LOGS_URL = '/api/maestro/otlp/v1/logs';
 const SCOPE_NAME = 'shell-ui';
 
-export function createPageViewLoggerProvider() {
+export function createPageViewLoggerProvider(logsUrl: string) {
   return new LoggerProvider({
     resource: resourceFromAttributes({ 'service.name': SCOPE_NAME }),
     processors: [
       new BatchLogRecordProcessor({
-        exporter: new OTLPLogExporter({ url: PAGE_VIEW_LOGS_URL }),
+        exporter: new OTLPLogExporter({ url: logsUrl }),
         scheduledDelayMillis: 5000,
         maxExportBatchSize: 50,
       }),
@@ -21,14 +20,14 @@ export function createPageViewLoggerProvider() {
   });
 }
 
-export function PageViewTracker() {
+export function PageViewTracker({ logsUrl }: { logsUrl: string }) {
   const pattern = useCurrentRoutePattern();
   const [logger, setLogger] = useState<Logger | null>(null);
 
   useEffect(() => {
     let provider: LoggerProvider;
     try {
-      provider = createPageViewLoggerProvider();
+      provider = createPageViewLoggerProvider(logsUrl);
       setLogger(provider.getLogger(SCOPE_NAME));
     } catch {
       // Telemetry must never break the UI.
@@ -47,7 +46,7 @@ export function PageViewTracker() {
       setLogger(null);
       provider.shutdown().catch(() => undefined);
     };
-  }, []);
+  }, [logsUrl]);
 
   useEffect(() => {
     if (!logger || !pattern) {

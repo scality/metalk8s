@@ -172,7 +172,7 @@ function InternalApp() {
               {status === 'success' && (
                 <RoutePatternProvider>
                   <MCPRegistrar />
-                  <PageViewTracker />
+                  {config.telemetryLogsUrl && <PageViewTracker logsUrl={config.telemetryLogsUrl} />}
                   <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
                     {/* Layout containment makes this column the containing block
                         for its fixed-position descendants. The drawer beside it
