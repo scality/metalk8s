@@ -499,6 +499,38 @@ Then this manifest must be applied.
     root@bootstrap $ kubectl --kubeconfig=/etc/kubernetes/admin.conf \
                        apply -f <path-to-the-manifest>
 
+Change the Minimum Dashboard Refresh Interval
+"""""""""""""""""""""""""""""""""""""""""""""
+
+Grafana refuses dashboard auto-refresh intervals shorter than 1 minute.
+Each refresh runs every panel query again over the whole selected time range,
+so short intervals on long ranges load the Thanos Querier heavily.
+This value can be overridden:
+
+.. code-block:: yaml
+
+   ---
+   apiVersion: v1
+   kind: ConfigMap
+   metadata:
+     name: metalk8s-grafana-config
+     namespace: metalk8s-monitoring
+   data:
+     config.yaml: |-
+       apiVersion: addons.metalk8s.scality.com
+       kind: GrafanaConfig
+       spec:
+         config:
+           grafana.ini:
+             dashboards:
+               min_refresh_interval: 5m
+
+.. note::
+
+   Keep the other keys already present in this ConfigMap, if any.
+
+Then :ref:`apply the configuration<csc-prometheus-apply-cfg>`.
+
 .. _csc-prometheus-customization:
 
 Prometheus Configuration Customization

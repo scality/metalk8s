@@ -19,6 +19,10 @@ spec:
         check_for_updates: false
         check_for_plugin_updates: false
         reporting_enabled: false
+      dashboards:
+        # Each refresh re-runs every panel over the selected range, so a
+        # long range with a short refresh can exhaust the Thanos Querier.
+        min_refresh_interval: 1m
       paths:
         data: /var/lib/grafana/
         logs: /var/log/grafana
