@@ -502,7 +502,8 @@ Then this manifest must be applied.
 Change the Minimum Dashboard Refresh Interval
 """""""""""""""""""""""""""""""""""""""""""""
 
-Grafana refuses dashboard auto-refresh intervals shorter than 1 minute.
+By default, Grafana raises any dashboard auto-refresh interval shorter than
+1 minute to 1 minute, and hides shorter intervals from the refresh picker.
 Each refresh runs every panel query again over the whole selected time range,
 so short intervals on long ranges load the Thanos Querier heavily.
 This value can be overridden:

@@ -1,5 +1,5 @@
 kind: Enhanced
-body: Grafana refuses dashboard auto-refresh intervals shorter than 1 minute by default (`[dashboards] min_refresh_interval`), so a dashboard left open on a long time range no longer re-runs its queries every few seconds. The value can be changed through the Grafana service configuration.
+body: Grafana raises dashboard auto-refresh intervals shorter than 1 minute to 1 minute by default (`[dashboards] min_refresh_interval`), so a dashboard left open on a long time range no longer re-runs its queries every few seconds. The value can be changed through the Grafana service configuration.
 time: 2026-12-01T12:25:10.598512399Z
 custom:
     CommentId: "7311089885"
