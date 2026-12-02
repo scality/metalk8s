@@ -1,10 +1,37 @@
 import { jest } from '@jest/globals';
+import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { rest } from 'msw';
 import { setupServer } from 'msw/node';
 import App, { queryClient } from './FederatedApp';
 import { waitForLoadingToFinish } from './navbar/__TESTS__/utils';
 import './navbar/index';
+
+const shellConfig = {
+  navbar: {
+    main: [
+      {
+        kind: 'metalk8s-ui',
+        view: 'platform',
+      },
+      {
+        kind: 'metalk8s-ui',
+        view: 'alerts',
+      },
+    ],
+    subLogin: [],
+  },
+  discoveryUrl: '/shell/deployed-ui-apps.json',
+  canChangeTheme: true,
+  canChangeInstanceName: false,
+  themes: {
+    dark: {
+      type: 'core-ui',
+      name: 'darkRebrand',
+      logoPath: '/brand/assets/logo-dark.svg',
+    },
+  },
+};
 
 export const configurationHandlers = [
   rest.get('http://localhost:3000/.well-known/micro-app-configuration', (req, res, ctx) => {
@@ -101,33 +128,7 @@ export const configurationHandlers = [
     );
   }),
   rest.get('http://localhost/shell/config.json', (req, res, ctx) => {
-    return res(
-      ctx.json({
-        navbar: {
-          main: [
-            {
-              kind: 'metalk8s-ui',
-              view: 'platform',
-            },
-            {
-              kind: 'metalk8s-ui',
-              view: 'alerts',
-            },
-          ],
-          subLogin: [],
-        },
-        discoveryUrl: '/shell/deployed-ui-apps.json',
-        canChangeTheme: true,
-        canChangeInstanceName: false,
-        themes: {
-          dark: {
-            type: 'core-ui',
-            name: 'darkRebrand',
-            logoPath: '/brand/assets/logo-dark.svg',
-          },
-        },
-      }),
-    );
+    return res(ctx.json(shellConfig));
   }),
   rest.get('http://localhost/static/js/remoteEntry.js', (req, res, ctx) => {
     return res(ctx.set('Content-Type', 'application/javascript'), ctx.text('window.metalk8s = {init: () => {}};'));
@@ -150,6 +151,12 @@ export const configurationHandlers = [
   }),
 ];
 const server = setupServer(...configurationHandlers);
+
+jest.mock('@opentelemetry/exporter-logs-otlp-http', () => {
+  const { InMemoryLogRecordExporter } =
+    jest.requireActual<typeof import('@opentelemetry/sdk-logs')>('@opentelemetry/sdk-logs');
+  return { OTLPLogExporter: jest.fn(() => new InMemoryLogRecordExporter()) };
+});
 
 const mockOIDCProvider = () => {
   // This is a hack to workarround the following issue : MSW return lower cased content-type header,
@@ -184,6 +191,7 @@ describe('FederatedApp', () => {
     });
   });
   afterEach(() => {
+    jest.mocked(OTLPLogExporter).mockClear();
     server.resetHandlers();
     queryClient.clear();
   });
@@ -227,5 +235,23 @@ describe('FederatedApp', () => {
 
     expect(within(navbar).getByText(/Platform/i)).toBeInTheDocument();
     expect(within(navbar).getByText(/Alerts/i)).toBeInTheDocument();
+  });
+
+  it('sends no page views when the configuration names no logs endpoint', async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole('navigation')).toBeInTheDocument());
+
+    expect(OTLPLogExporter).not.toHaveBeenCalled();
+  });
+  it('sends page views to the logs endpoint the configuration names', async () => {
+    server.use(
+      rest.get('http://localhost/shell/config.json', (req, res, ctx) => {
+        return res(ctx.json({ ...shellConfig, telemetryLogsUrl: '/api/maestro/otlp/v1/logs' }));
+      }),
+    );
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole('navigation')).toBeInTheDocument());
+
+    expect(OTLPLogExporter).toHaveBeenCalledWith({ url: '/api/maestro/otlp/v1/logs' });
   });
 });
