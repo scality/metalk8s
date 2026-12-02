@@ -35,9 +35,9 @@ const renderDrawer = (productName: string) => {
 };
 
 it('opens a resizable, transparent drawer on Guardian for the console product', () => {
-  const frame = renderDrawer('RING');
+  const frame = renderDrawer('Console');
 
-  expect(frame).toHaveAttribute('src', 'https://assistant.example?source=ring_ui');
+  expect(frame).toHaveAttribute('src', 'https://assistant.example?source=console_ui');
   expect(frame).toHaveStyle({ background: 'transparent' });
   expect(screen.getByRole('separator', { name: 'Resize the Guardian assistant' })).toBeInTheDocument();
 });
