@@ -348,12 +348,6 @@
         "severity": "critical"
     },
     {
-        "message": "An Alertmanager instance has failed peers in the cluster.",
-        "name": "AlertmanagerClusterFailedPeers",
-        "query": "max_over_time(alertmanager_cluster_failed_peers{container=\"alertmanager\",job=\"prometheus-operator-alertmanager\",namespace=\"metalk8s-monitoring\"}[5m]) > 0",
-        "severity": "warning"
-    },
-    {
         "message": "All Alertmanager instances in a cluster failed to send notifications to a critical integration.",
         "name": "AlertmanagerClusterFailedToSendAlerts",
         "query": "min by (namespace, service, integration) (rate(alertmanager_notifications_failed_total{container=\"alertmanager\",integration=~\".*\",job=\"prometheus-operator-alertmanager\",namespace=\"metalk8s-monitoring\"}[15m]) / ignoring (reason) group_left () rate(alertmanager_notifications_total{container=\"alertmanager\",integration=~\".*\",job=\"prometheus-operator-alertmanager\",namespace=\"metalk8s-monitoring\"}[15m]) > 0) > 0.01",
