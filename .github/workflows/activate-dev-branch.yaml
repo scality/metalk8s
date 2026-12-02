@@ -28,7 +28,10 @@ jobs:
       - name: Validate running branch
         run: |
           # we want to stop if this is not running on development branch
-          [[ "$BRANCH_NAME" =~ ^development/[0-9.]+$ ]] || exit 1
+          if [[ ! "$BRANCH_NAME" =~ ^development/[0-9.]+$ ]]; then
+            echo "::error::$BRANCH_NAME is not a development branch"
+            exit 1
+          fi
       # create app token
       - uses: actions/create-github-app-token@v3
         id: app-token
@@ -56,7 +59,10 @@ jobs:
           # previous version is taken from crons.yaml by the rotation script
           PREVIOUS_SHORT_VERSION=
           if [[ "$DEFAULT_BRANCH" != "$BRANCH_NAME" ]]; then
-            [[ "$DEFAULT_BRANCH" =~ ^development/([0-9.]+)$ ]] || exit 1
+            if [[ ! "$DEFAULT_BRANCH" =~ ^development/([0-9.]+)$ ]]; then
+              echo "::error::Default branch $DEFAULT_BRANCH is not a development branch"
+              exit 1
+            fi
             PREVIOUS_SHORT_VERSION=${BASH_REMATCH[1]}
             latest=$(printf '%s\n' "$PREVIOUS_SHORT_VERSION" "$NEW_SHORT_VERSION" | sort -V | tail -n 1)
             if [[ "$latest" != "$NEW_SHORT_VERSION" ]]; then
