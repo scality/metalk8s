@@ -15,8 +15,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
-    operator.prometheus.io/version: 0.94.1
+    controller-gen.kubebuilder.io/version: v0.23.0
+    operator.prometheus.io/version: 0.95.2
   name: alertmanagerconfigs.monitoring.coreos.com
   namespace: metalk8s-monitoring
 spec:
@@ -10568,6 +10568,11 @@ spec:
                         required:
                         - roomID
                         type: object
+                        x-kubernetes-validations:
+                        - message: httpConfig.authorization or httpConfig.bearerTokenSecret
+                            is required
+                          rule: has(self.httpConfig) && (has(self.httpConfig.authorization)
+                            || has(self.httpConfig.bearerTokenSecret))
                       type: array
                       x-kubernetes-list-type: atomic
                     webhookConfigs:
@@ -12186,6 +12191,34 @@ spec:
                     minLength: 1
                     pattern: ^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$
                     type: string
+                  labels:
+                    description: |-
+                      labels defines the list of labels that will be attached to the alerts matching this route.
+                      They can be inherited by child routes and can be overridden by child routes.
+                      The values support template expressions.
+                      It requires Alertmanager >= 0.34.0.
+                    items:
+                      description: KeyValue defines a (key, value) tuple.
+                      properties:
+                        key:
+                          description: |-
+                            key defines the key of the tuple.
+                            This is the identifier or name part of the key-value pair.
+                          minLength: 1
+                          type: string
+                        value:
+                          description: |-
+                            value defines the value of the tuple.
+                            This is the data or content associated with the key.
+                          type: string
+                      required:
+                      - key
+                      - value
+                      type: object
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - key
+                    x-kubernetes-list-type: map
                   matchers:
                     description: |-
                       matchers defines the list of matchers that the alert's labels should match. For the first
@@ -12369,8 +12402,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
-    operator.prometheus.io/version: 0.94.1
+    controller-gen.kubebuilder.io/version: v0.23.0
+    operator.prometheus.io/version: 0.95.2
   name: alertmanagers.monitoring.coreos.com
   namespace: metalk8s-monitoring
 spec:
@@ -13383,6 +13416,28 @@ spec:
                         x-kubernetes-list-type: atomic
                     type: object
                 type: object
+              alertmanagerConfigFileSystemMode:
+                description: |-
+                  alertmanagerConfigFileSystemMode defines how the operator handles
+                  AlertmanagerConfig resources which have references to the Alertmanager
+                  container's filesystem (as opposed to secret key references). Users
+                  controlling the receiver's service may create an AlertmanagerConfig
+                  resource with a reference to a container's file (for instance using
+                  `botTokenFile` for the Telegram receiver) and exfiltrate sensitive
+                  content from files located in the Alertmanager container.
+                  Supported values are:
+                  - "DenyAll" denies any AlertmanagerConfig resource referencing files from the container's filesystem, non-compliant resources are rejected.
+                  - "FromAlertmanagerConfigMatcherStrategy" uses the `alertmanagerConfigNamespaceSelector` field to make a decision
+                    - When `alertmanagerConfigNamespaceSelector` is "None", it is equivalent to "AllowAll"
+                    - When `alertmanagerConfigNamespaceSelector` is "OnNamespaceExceptForAlertmanagerNamespace", it is equivalent to "AllowAll" for the AlertmanagerConfig resources located in the Alertmanager's namespace and "DenyAll" for all other resources.
+                    - When `alertmanagerConfigNamespaceSelector` is "OnNamespace", it is equivalent to "AllowAll" for the main AlertmanagerConfig resource (defined in `.spec.alertmanagerConfig.name`) and "DenyAll" for all other resources.
+                  - "AllowAll" allows any AlertmanagerConfig resource to reference files from the container's filesystem (use with caution).
+                  By default, the operator uses the "FromAlertmanagerConfigMatcherStrategy" mode.
+                enum:
+                - AllowAll
+                - FromAlertmanagerConfigMatcherStrategy
+                - DenyAll
+                type: string
               alertmanagerConfigMatcherStrategy:
                 description: |-
                   alertmanagerConfigMatcherStrategy defines how AlertmanagerConfig objects
@@ -14671,7 +14726,44 @@ spec:
                               It requires Alertmanager >= v0.24.0.
                             pattern: ^(http|https)://.+$
                             type: string
+                          botToken:
+                            description: |-
+                              botToken represents the bot token configuration for Telegram.
+                              It is mutually exclusive with `botTokenFile`.
+                              It requires Alertmanager >= v0.31.0.
+                            properties:
+                              key:
+                                description: The key of the secret to select from.  Must
+                                  be a valid secret key.
+                                type: string
+                              name:
+                                default: ''
+                                description: |-
+                                  Name of the referent.
+                                  This field is effectively required, but due to backwards compatibility is
+                                  allowed to be empty. Instances of this type with an empty value here are
+                                  almost certainly wrong.
+                                  More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                                type: string
+                              optional:
+                                description: Specify whether the Secret or its key
+                                  must be defined
+                                type: boolean
+                            required:
+                            - key
+                            type: object
+                            x-kubernetes-map-type: atomic
+                          botTokenFile:
+                            description: |-
+                              botTokenFile defines the file to read the Telegram bot token from.
+                              It is mutually exclusive with `botToken`.
+                              It requires Alertmanager >= v0.31.0.
+                            minLength: 1
+                            type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: botToken and botTokenFile are mutually exclusive.
+                          rule: '!has(self.botToken) || !has(self.botTokenFile)'
                       victorops:
                         description: victorops defines the default configuration for
                           VictorOps.
@@ -15130,6 +15222,12 @@ spec:
                           clientAuthType defines the server policy for client TLS authentication.
                           For more detail on clientAuth options:
                           https://golang.org/pkg/crypto/tls/#ClientAuthType
+                        enum:
+                        - NoClientCert
+                        - RequestClientCert
+                        - RequireAnyClientCert
+                        - VerifyClientCertIfGiven
+                        - RequireAndVerifyClientCert
                         type: string
                       clientCAFile:
                         description: |-
@@ -19804,6 +19902,7 @@ spec:
                                         reason is a brief CamelCase machine-parseable reason.
                                         Together with status it forms the unique identity of a condition entry.
                                         Maximum permitted length of a reason is 256 bytes.
+                                      minLength: 1
                                       type: string
                                     status:
                                       description: |-
@@ -19816,11 +19915,13 @@ spec:
                                       - DataLoss
                                       - Degraded
                                       - Inaccessible
+                                      minLength: 1
                                       type: string
                                   required:
                                   - reason
                                   - status
                                   type: object
+                                maxItems: 16
                                 type: array
                                 x-kubernetes-list-map-keys:
                                 - status
@@ -22338,6 +22439,12 @@ spec:
                           clientAuthType defines the server policy for client TLS authentication.
                           For more detail on clientAuth options:
                           https://golang.org/pkg/crypto/tls/#ClientAuthType
+                        enum:
+                        - NoClientCert
+                        - RequestClientCert
+                        - RequireAnyClientCert
+                        - VerifyClientCertIfGiven
+                        - RequireAndVerifyClientCert
                         type: string
                       clientCAFile:
                         description: |-
@@ -22564,8 +22671,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
-    operator.prometheus.io/version: 0.94.1
+    controller-gen.kubebuilder.io/version: v0.23.0
+    operator.prometheus.io/version: 0.95.2
   name: podmonitors.monitoring.coreos.com
   namespace: metalk8s-monitoring
 spec:
@@ -22642,6 +22749,13 @@ spec:
                 description: |-
                   convertClassicHistogramsToNHCB defines whether to convert all scraped classic histograms into a native histogram with custom buckets.
                   It requires Prometheus >= v3.0.0.
+                type: boolean
+              extraScrapeMetrics:
+                description: |-
+                  extraScrapeMetrics defines whether to store additional time series for each scrape:
+                  `scrape_timeout_seconds`, `scrape_sample_limit` and `scrape_body_size_bytes`.
+                  These metrics help monitor how close targets are to their configured limits.
+                  It requires Prometheus >= v3.10.0.
                 type: boolean
               fallbackScrapeProtocol:
                 description: |-
@@ -23921,8 +24035,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
-    operator.prometheus.io/version: 0.94.1
+    controller-gen.kubebuilder.io/version: v0.23.0
+    operator.prometheus.io/version: 0.95.2
   name: probes.monitoring.coreos.com
   namespace: metalk8s-monitoring
 spec:
@@ -24102,6 +24216,13 @@ spec:
                 type: boolean
               enableHttp2:
                 description: enableHttp2 can be used to disable HTTP2.
+                type: boolean
+              extraScrapeMetrics:
+                description: |-
+                  extraScrapeMetrics defines whether to store additional time series for each scrape:
+                  `scrape_timeout_seconds`, `scrape_sample_limit` and `scrape_body_size_bytes`.
+                  These metrics help monitor how close targets are to their configured limits.
+                  It requires Prometheus >= v3.10.0.
                 type: boolean
               fallbackScrapeProtocol:
                 description: |-
@@ -25309,8 +25430,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
-    operator.prometheus.io/version: 0.94.1
+    controller-gen.kubebuilder.io/version: v0.23.0
+    operator.prometheus.io/version: 0.95.2
   name: prometheusagents.monitoring.coreos.com
   namespace: metalk8s-monitoring
 spec:
@@ -28608,6 +28729,13 @@ spec:
                   available. This is necessary to generate correct URLs (for instance if
                   Prometheus is accessible behind an Ingress resource).
                 type: string
+              extraScrapeMetrics:
+                description: |-
+                  extraScrapeMetrics defines whether to store additional time series for each scrape:
+                  `scrape_timeout_seconds`, `scrape_sample_limit` and `scrape_body_size_bytes`.
+                  These metrics help monitor how close targets are to their configured limits.
+                  It requires Prometheus >= v2.32.0.
+                type: boolean
               hostAliases:
                 description: |-
                   hostAliases defines the optional list of hosts and IPs that will be injected into the Pod's
@@ -33807,6 +33935,7 @@ spec:
                                         reason is a brief CamelCase machine-parseable reason.
                                         Together with status it forms the unique identity of a condition entry.
                                         Maximum permitted length of a reason is 256 bytes.
+                                      minLength: 1
                                       type: string
                                     status:
                                       description: |-
@@ -33819,11 +33948,13 @@ spec:
                                       - DataLoss
                                       - Degraded
                                       - Inaccessible
+                                      minLength: 1
                                       type: string
                                   required:
                                   - reason
                                   - status
                                   type: object
+                                maxItems: 16
                                 type: array
                                 x-kubernetes-list-map-keys:
                                 - status
@@ -36645,6 +36776,12 @@ spec:
                           clientAuthType defines the server policy for client TLS authentication.
                           For more detail on clientAuth options:
                           https://golang.org/pkg/crypto/tls/#ClientAuthType
+                        enum:
+                        - NoClientCert
+                        - RequestClientCert
+                        - RequireAnyClientCert
+                        - VerifyClientCertIfGiven
+                        - RequireAndVerifyClientCert
                         type: string
                       clientCAFile:
                         description: |-
@@ -36950,8 +37087,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
-    operator.prometheus.io/version: 0.94.1
+    controller-gen.kubebuilder.io/version: v0.23.0
+    operator.prometheus.io/version: 0.95.2
   name: prometheuses.monitoring.coreos.com
   namespace: metalk8s-monitoring
 spec:
@@ -41022,6 +41159,13 @@ spec:
                   available. This is necessary to generate correct URLs (for instance if
                   Prometheus is accessible behind an Ingress resource).
                 type: string
+              extraScrapeMetrics:
+                description: |-
+                  extraScrapeMetrics defines whether to store additional time series for each scrape:
+                  `scrape_timeout_seconds`, `scrape_sample_limit` and `scrape_body_size_bytes`.
+                  These metrics help monitor how close targets are to their configured limits.
+                  It requires Prometheus >= v2.32.0.
+                type: boolean
               hostAliases:
                 description: |-
                   hostAliases defines the optional list of hosts and IPs that will be injected into the Pod's
@@ -47202,6 +47346,7 @@ spec:
                                         reason is a brief CamelCase machine-parseable reason.
                                         Together with status it forms the unique identity of a condition entry.
                                         Maximum permitted length of a reason is 256 bytes.
+                                      minLength: 1
                                       type: string
                                     status:
                                       description: |-
@@ -47214,11 +47359,13 @@ spec:
                                       - DataLoss
                                       - Degraded
                                       - Inaccessible
+                                      minLength: 1
                                       type: string
                                   required:
                                   - reason
                                   - status
                                   type: object
+                                maxItems: 16
                                 type: array
                                 x-kubernetes-list-map-keys:
                                 - status
@@ -50582,6 +50729,12 @@ spec:
                           clientAuthType defines the server policy for client TLS authentication.
                           For more detail on clientAuth options:
                           https://golang.org/pkg/crypto/tls/#ClientAuthType
+                        enum:
+                        - NoClientCert
+                        - RequestClientCert
+                        - RequireAnyClientCert
+                        - VerifyClientCertIfGiven
+                        - RequireAndVerifyClientCert
                         type: string
                       clientCAFile:
                         description: |-
@@ -50860,8 +51013,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
-    operator.prometheus.io/version: 0.94.1
+    controller-gen.kubebuilder.io/version: v0.23.0
+    operator.prometheus.io/version: 0.95.2
   name: prometheusrules.monitoring.coreos.com
   namespace: metalk8s-monitoring
 spec:
@@ -51123,8 +51276,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
-    operator.prometheus.io/version: 0.94.1
+    controller-gen.kubebuilder.io/version: v0.23.0
+    operator.prometheus.io/version: 0.95.2
   name: scrapeconfigs.monitoring.coreos.com
   namespace: metalk8s-monitoring
 spec:
@@ -55930,6 +56083,13 @@ spec:
                   - server
                   type: object
                 type: array
+              extraScrapeMetrics:
+                description: |-
+                  extraScrapeMetrics defines whether to store additional time series for each scrape:
+                  `scrape_timeout_seconds`, `scrape_sample_limit` and `scrape_body_size_bytes`.
+                  These metrics help monitor how close targets are to their configured limits.
+                  It requires Prometheus >= v3.10.0.
+                type: boolean
               fallbackScrapeProtocol:
                 description: |-
                   fallbackScrapeProtocol defines the protocol to use if a scrape returns blank, unparseable, or otherwise invalid Content-Type.
@@ -63992,8 +64152,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
-    operator.prometheus.io/version: 0.94.1
+    controller-gen.kubebuilder.io/version: v0.23.0
+    operator.prometheus.io/version: 0.95.2
   name: servicemonitors.monitoring.coreos.com
   namespace: metalk8s-monitoring
 spec:
@@ -64020,6 +64180,12 @@ spec:
           * Authentication credentials to use.
           * Target and metric relabeling.
           `Prometheus` and `PrometheusAgent` objects select `ServiceMonitor` objects using label and namespace selectors.
+          Service targets that aren't backed by Pods (for instance manually managed
+          Endpoints or EndpointSlices) can only be scraped when the endpoint selects
+          the service port with `port` instead of `targetPort` and `filterRunning` is
+          set to `false`. Manually created Pods have no such restriction.
+          For targets that aren't backed by Pods, you can also consider using the
+          `ScrapeConfig` CRD.
         properties:
           apiVersion:
             description: |-
@@ -64839,6 +65005,8 @@ spec:
                         by the Service.
                         If a name, it matches against `.spec.containers[].ports[].name` of the Pods.
                         If a number, it matches against `.spec.containers[].ports[].containerPort` of the Pods.
+                        Because it relies on Pod metadata, endpoints which aren't backed by Pods
+                        are never scraped when `targetPort` is used.
                       x-kubernetes-int-or-string: true
                     tlsConfig:
                       description: tlsConfig defines TLS configuration used by the
@@ -65031,6 +65199,13 @@ spec:
                       type: boolean
                   type: object
                 type: array
+              extraScrapeMetrics:
+                description: |-
+                  extraScrapeMetrics defines whether to store additional time series for each scrape:
+                  `scrape_timeout_seconds`, `scrape_sample_limit` and `scrape_body_size_bytes`.
+                  These metrics help monitor how close targets are to their configured limits.
+                  It requires Prometheus >= v3.10.0.
+                type: boolean
               fallbackScrapeProtocol:
                 description: |-
                   fallbackScrapeProtocol defines the protocol to use if a scrape returns blank, unparseable, or otherwise invalid Content-Type.
@@ -65370,8 +65545,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
-    operator.prometheus.io/version: 0.94.1
+    controller-gen.kubebuilder.io/version: v0.23.0
+    operator.prometheus.io/version: 0.95.2
   name: thanosrulers.monitoring.coreos.com
   namespace: metalk8s-monitoring
 spec:
@@ -72517,6 +72692,7 @@ spec:
                                         reason is a brief CamelCase machine-parseable reason.
                                         Together with status it forms the unique identity of a condition entry.
                                         Maximum permitted length of a reason is 256 bytes.
+                                      minLength: 1
                                       type: string
                                     status:
                                       description: |-
@@ -72529,11 +72705,13 @@ spec:
                                       - DataLoss
                                       - Degraded
                                       - Inaccessible
+                                      minLength: 1
                                       type: string
                                   required:
                                   - reason
                                   - status
                                   type: object
+                                maxItems: 16
                                 type: array
                                 x-kubernetes-list-map-keys:
                                 - status
@@ -75068,6 +75246,12 @@ spec:
                           clientAuthType defines the server policy for client TLS authentication.
                           For more detail on clientAuth options:
                           https://golang.org/pkg/crypto/tls/#ClientAuthType
+                        enum:
+                        - NoClientCert
+                        - RequestClientCert
+                        - RequireAnyClientCert
+                        - VerifyClientCertIfGiven
+                        - RequireAndVerifyClientCert
                         type: string
                       clientCAFile:
                         description: |-
@@ -75289,8 +75473,8 @@ metadata:
   labels:
     app.kubernetes.io/instance: prometheus-operator
     app.kubernetes.io/name: grafana
-    app.kubernetes.io/version: 13.2.4
-    helm.sh/chart: grafana-14.0.0
+    app.kubernetes.io/version: 13.3.1
+    helm.sh/chart: grafana-14.5.0
   name: prometheus-operator-grafana
   namespace: metalk8s-monitoring
 ---
@@ -75305,7 +75489,7 @@ metadata:
     app.kubernetes.io/name: kube-state-metrics
     app.kubernetes.io/part-of: metalk8s
     app.kubernetes.io/version: 2.20.0
-    helm.sh/chart: kube-state-metrics-8.6.0
+    helm.sh/chart: kube-state-metrics-9.1.0
     heritage: metalk8s
     release: prometheus-operator
   name: prometheus-operator-kube-state-metrics
@@ -75321,8 +75505,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-node-exporter
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 1.12.1
-    helm.sh/chart: prometheus-node-exporter-4.60.0
+    app.kubernetes.io/version: 1.13.1
+    helm.sh/chart: prometheus-node-exporter-5.2.0
     heritage: metalk8s
     release: prometheus-operator
   name: prometheus-operator-prometheus-node-exporter
@@ -75339,8 +75523,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-alertmanager
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -75358,8 +75542,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -75377,8 +75561,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-prometheus
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -75396,8 +75580,8 @@ metadata:
     app.kubernetes.io/component: admin-secret
     app.kubernetes.io/instance: prometheus-operator
     app.kubernetes.io/name: grafana
-    app.kubernetes.io/version: 13.2.4
-    helm.sh/chart: grafana-14.0.0
+    app.kubernetes.io/version: 13.3.1
+    helm.sh/chart: grafana-14.5.0
   name: prometheus-operator-grafana
   namespace: metalk8s-monitoring
 type: Opaque
@@ -75414,8 +75598,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-prometheus
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -75442,8 +75626,8 @@ metadata:
   labels:
     app.kubernetes.io/instance: prometheus-operator
     app.kubernetes.io/name: grafana
-    app.kubernetes.io/version: 13.2.4
-    helm.sh/chart: grafana-14.0.0
+    app.kubernetes.io/version: 13.3.1
+    helm.sh/chart: grafana-14.5.0
   name: prometheus-operator-grafana-config-dashboards
   namespace: metalk8s-monitoring
 ---
@@ -75468,8 +75652,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_datasource: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -75514,8 +75698,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -75600,8 +75784,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -75716,8 +75900,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -75776,8 +75960,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -76339,8 +76523,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -76382,8 +76566,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -76491,8 +76675,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -76677,8 +76861,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -76760,8 +76944,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -76957,8 +77141,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -77056,8 +77240,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -77100,8 +77284,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -77284,8 +77468,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -77484,8 +77668,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -77692,8 +77876,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -77809,8 +77993,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -77902,8 +78086,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -78048,8 +78232,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -78641,8 +78825,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -79245,8 +79429,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -79981,8 +80165,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -80038,8 +80222,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -80092,8 +80276,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -80931,8 +81115,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -80993,8 +81177,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -81065,8 +81249,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -81148,8 +81332,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-grafana
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     grafana_dashboard: '1'
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
@@ -81163,8 +81347,8 @@ metadata:
   labels:
     app.kubernetes.io/instance: prometheus-operator
     app.kubernetes.io/name: grafana
-    app.kubernetes.io/version: 13.2.4
-    helm.sh/chart: grafana-14.0.0
+    app.kubernetes.io/version: 13.3.1
+    helm.sh/chart: grafana-14.5.0
   name: prometheus-operator-grafana-clusterrole
   namespace: metalk8s-monitoring
 rules:
@@ -81188,7 +81372,7 @@ metadata:
     app.kubernetes.io/name: kube-state-metrics
     app.kubernetes.io/part-of: metalk8s
     app.kubernetes.io/version: 2.20.0
-    helm.sh/chart: kube-state-metrics-8.6.0
+    helm.sh/chart: kube-state-metrics-9.1.0
     heritage: metalk8s
     release: prometheus-operator
   name: prometheus-operator-kube-state-metrics
@@ -81401,8 +81585,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -81413,15 +81597,20 @@ rules:
   - monitoring.coreos.com
   resources:
   - alertmanagers
+  - alertmanagers/finalizers
   - prometheusagents
+  - prometheusagents/finalizers
   - prometheuses
+  - prometheuses/finalizers
   - thanosrulers
+  - thanosrulers/finalizers
   verbs:
   - patch
 - apiGroups:
   - monitoring.coreos.com
   resources:
   - alertmanagers/status
+  - alertmanagerconfigs/status
   - podmonitors/status
   - probes/status
   - prometheuses/status
@@ -81491,7 +81680,6 @@ rules:
   - pods
   verbs:
   - list
-  - delete
 - apiGroups:
   - ''
   resources:
@@ -81561,8 +81749,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-prometheus
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -81609,8 +81797,8 @@ metadata:
   labels:
     app.kubernetes.io/instance: prometheus-operator
     app.kubernetes.io/name: grafana
-    app.kubernetes.io/version: 13.2.4
-    helm.sh/chart: grafana-14.0.0
+    app.kubernetes.io/version: 13.3.1
+    helm.sh/chart: grafana-14.5.0
   name: prometheus-operator-grafana-clusterrolebinding
   namespace: metalk8s-monitoring
 roleRef:
@@ -81632,7 +81820,7 @@ metadata:
     app.kubernetes.io/name: kube-state-metrics
     app.kubernetes.io/part-of: metalk8s
     app.kubernetes.io/version: 2.20.0
-    helm.sh/chart: kube-state-metrics-8.6.0
+    helm.sh/chart: kube-state-metrics-9.1.0
     heritage: metalk8s
     release: prometheus-operator
   name: prometheus-operator-kube-state-metrics
@@ -81656,8 +81844,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -81681,8 +81869,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-prometheus
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -81703,8 +81891,8 @@ metadata:
   labels:
     app.kubernetes.io/instance: prometheus-operator
     app.kubernetes.io/name: grafana
-    app.kubernetes.io/version: 13.2.4
-    helm.sh/chart: grafana-14.0.0
+    app.kubernetes.io/version: 13.3.1
+    helm.sh/chart: grafana-14.5.0
   name: prometheus-operator-grafana
   namespace: metalk8s-monitoring
 spec:
@@ -81729,7 +81917,7 @@ metadata:
     app.kubernetes.io/name: kube-state-metrics
     app.kubernetes.io/part-of: metalk8s
     app.kubernetes.io/version: 2.20.0
-    helm.sh/chart: kube-state-metrics-8.6.0
+    helm.sh/chart: kube-state-metrics-9.1.0
     heritage: metalk8s
     release: prometheus-operator
   name: prometheus-operator-kube-state-metrics
@@ -81754,8 +81942,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-node-exporter
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 1.12.1
-    helm.sh/chart: prometheus-node-exporter-4.60.0
+    app.kubernetes.io/version: 1.13.1
+    helm.sh/chart: prometheus-node-exporter-5.2.0
     heritage: metalk8s
     jobLabel: node-exporter
     release: prometheus-operator
@@ -81781,8 +81969,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-alertmanager
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -81814,8 +82002,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-coredns
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     jobLabel: coredns
     metalk8s.scality.com/monitor: ''
@@ -81841,8 +82029,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-kube-controller-manager
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     jobLabel: kube-controller-manager
     metalk8s.scality.com/monitor: ''
@@ -81869,8 +82057,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-kube-etcd
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     jobLabel: kube-etcd
     metalk8s.scality.com/monitor: ''
@@ -81897,8 +82085,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-kube-proxy
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     jobLabel: kube-proxy
     metalk8s.scality.com/monitor: ''
@@ -81925,8 +82113,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-kube-scheduler
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     jobLabel: kube-scheduler
     metalk8s.scality.com/monitor: ''
@@ -81954,8 +82142,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -81980,8 +82168,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-prometheus
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -82013,8 +82201,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-thanos-discovery
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -82043,8 +82231,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-node-exporter
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 1.12.1
-    helm.sh/chart: prometheus-node-exporter-4.60.0
+    app.kubernetes.io/version: 1.13.1
+    helm.sh/chart: prometheus-node-exporter-5.2.0
     heritage: metalk8s
     release: prometheus-operator
   name: prometheus-operator-prometheus-node-exporter
@@ -82065,7 +82253,7 @@ spec:
         app.kubernetes.io/managed-by: salt
         app.kubernetes.io/name: prometheus-node-exporter
         app.kubernetes.io/part-of: metalk8s
-        app.kubernetes.io/version: 1.12.1
+        app.kubernetes.io/version: 1.13.1
         heritage: metalk8s
         jobLabel: node-exporter
         release: prometheus-operator
@@ -82100,7 +82288,7 @@ spec:
             fieldRef:
               apiVersion: v1
               fieldPath: status.hostIP
-        image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("node-exporter", False, False) }}{%- raw %}:v1.12.1-distroless
+        image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("node-exporter", False, False) }}{%- raw %}:v1.13.1-distroless
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -82112,7 +82300,7 @@ spec:
           initialDelaySeconds: 0
           periodSeconds: 10
           successThreshold: 1
-          timeoutSeconds: 1
+          timeoutSeconds: 5
         name: node-exporter
         ports:
         - containerPort: 9100
@@ -82128,9 +82316,15 @@ spec:
           initialDelaySeconds: 0
           periodSeconds: 10
           successThreshold: 1
-          timeoutSeconds: 1
+          timeoutSeconds: 5
         securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
           readOnlyRootFilesystem: true
+          seccompProfile:
+            type: RuntimeDefault
         volumeMounts:
         - mountPath: /host/proc
           name: proc
@@ -82180,8 +82374,8 @@ metadata:
   labels:
     app.kubernetes.io/instance: prometheus-operator
     app.kubernetes.io/name: grafana
-    app.kubernetes.io/version: 13.2.4
-    helm.sh/chart: grafana-14.0.0
+    app.kubernetes.io/version: 13.3.1
+    helm.sh/chart: grafana-14.5.0
   name: prometheus-operator-grafana
   namespace: metalk8s-monitoring
 spec:
@@ -82205,8 +82399,7 @@ spec:
       labels:
         app.kubernetes.io/instance: prometheus-operator
         app.kubernetes.io/name: grafana
-        app.kubernetes.io/version: 13.2.4
-        helm.sh/chart: grafana-14.0.0
+        app.kubernetes.io/version: 13.3.1
     spec:
       automountServiceAccountToken: true
       containers:
@@ -82239,7 +82432,7 @@ spec:
           value: http://localhost:3000/api/admin/provisioning/dashboards/reload
         - name: REQ_METHOD
           value: POST
-        image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("k8s-sidecar", False, False) }}{%- raw %}:2.14.1
+        image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("k8s-sidecar", False, False) }}{%- raw %}:2.14.3
         imagePullPolicy: IfNotPresent
         name: grafana-sc-dashboard
         securityContext:
@@ -82278,7 +82471,7 @@ spec:
           value: http://localhost:3000/api/admin/provisioning/datasources/reload
         - name: REQ_METHOD
           value: POST
-        image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("k8s-sidecar", False, False) }}{%- raw %}:2.14.1
+        image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("k8s-sidecar", False, False) }}{%- raw %}:2.14.3
         imagePullPolicy: IfNotPresent
         name: grafana-sc-datasources
         securityContext:
@@ -82317,7 +82510,7 @@ spec:
           value: /etc/grafana/provisioning
         - name: GF_UNIFIED_STORAGE_INDEX_PATH
           value: /var/lib/grafana-search/bleve
-        image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("grafana", False, False) }}{%- raw %}:13.2.4-distroless
+        image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("grafana", False, False) }}{%- raw %}:13.3.1-distroless
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 10
@@ -82415,7 +82608,7 @@ metadata:
     app.kubernetes.io/name: kube-state-metrics
     app.kubernetes.io/part-of: metalk8s
     app.kubernetes.io/version: 2.20.0
-    helm.sh/chart: kube-state-metrics-8.6.0
+    helm.sh/chart: kube-state-metrics-9.1.0
     heritage: metalk8s
     release: prometheus-operator
   name: prometheus-operator-kube-state-metrics
@@ -82485,6 +82678,7 @@ spec:
       dnsPolicy: ClusterFirst
       hostNetwork: false
       nodeSelector:
+        kubernetes.io/os: linux
         node-role.kubernetes.io/infra: ''
       securityContext:
         fsGroup: 65534
@@ -82512,8 +82706,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -82535,8 +82729,6 @@ spec:
         app.kubernetes.io/managed-by: salt
         app.kubernetes.io/name: prometheus-operator-operator
         app.kubernetes.io/part-of: metalk8s
-        app.kubernetes.io/version: 92.10.0
-        chart: kube-prometheus-stack-92.10.0
         heritage: metalk8s
         metalk8s.scality.com/monitor: ''
         release: prometheus-operator
@@ -82548,19 +82740,19 @@ spec:
         - --kubelet-endpoints=true
         - --kubelet-endpointslice=false
         - --localhost=127.0.0.1
-        - --prometheus-config-reloader={% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("prometheus-config-reloader", False, False) }}{%- raw %}:v0.94.1
+        - --prometheus-config-reloader={% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("prometheus-config-reloader", False, False) }}{%- raw %}:v0.95.2
         - --config-reloader-cpu-request=0
         - --config-reloader-cpu-limit=0
         - --config-reloader-memory-request=0
         - --config-reloader-memory-limit=0
-        - --thanos-default-base-image={% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("thanos", False, False) }}{%- raw %}:v0.42.4
+        - --thanos-default-base-image={% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("thanos", False, False) }}{%- raw %}:v0.42.5
         - --secret-field-selector=type!=kubernetes.io/dockercfg,type!=helm.sh/release.v1
         - --web.enable-tls=false
         - --web.listen-address=:8080
         env:
         - name: GOGC
           value: '30'
-        image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("prometheus-operator", False, False) }}{%- raw %}:v0.94.1
+        image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("prometheus-operator", False, False) }}{%- raw %}:v0.95.2
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
@@ -82623,8 +82815,8 @@ metadata:
   labels:
     app.kubernetes.io/instance: prometheus-operator
     app.kubernetes.io/name: grafana
-    app.kubernetes.io/version: 13.2.4
-    helm.sh/chart: grafana-14.0.0
+    app.kubernetes.io/version: 13.3.1
+    helm.sh/chart: grafana-14.5.0
   name: prometheus-operator-grafana
   namespace: metalk8s-monitoring
 spec:
@@ -82650,8 +82842,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-alertmanager
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -82678,7 +82870,7 @@ spec:
   alertmanagerConfigSelector: {}
   automountServiceAccountToken: true
   externalUrl: {% endraw -%}{{ salt.metalk8s_network.get_control_plane_ingress_endpoint() }}{%- raw %}
-  image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("alertmanager", False, False) }}{%- raw %}:v0.34.1
+  image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("alertmanager", False, False) }}{%- raw %}:v0.35.0
   imagePullPolicy: IfNotPresent
   listenLocal: false
   logFormat: logfmt
@@ -82725,7 +82917,7 @@ spec:
   - effect: NoSchedule
     key: node-role.kubernetes.io/infra
     operator: Exists
-  version: v0.34.1
+  version: v0.35.0
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: Prometheus
@@ -82736,8 +82928,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-prometheus
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -82772,7 +82964,7 @@ spec:
   enableOTLPReceiver: false
   externalUrl: http://prometheus-operator-prometheus.metalk8s-monitoring:9090
   hostNetwork: false
-  image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("prometheus", False, False) }}{%- raw %}:v3.15.0-distroless
+  image: {% endraw -%}{{ repo.registry_endpoint }}{%- raw %}/{% endraw -%}{{ build_image_name("prometheus", False, False) }}{%- raw %}:v3.16.0-distroless
   imagePullPolicy: IfNotPresent
   listenLocal: false
   logFormat: logfmt
@@ -82839,7 +83031,7 @@ spec:
     operator: Exists
   tsdb:
     outOfOrderTimeWindow: 0s
-  version: v3.15.0-distroless
+  version: v3.16.0-distroless
   walCompression: true
 ---
 apiVersion: monitoring.coreos.com/v1
@@ -82851,8 +83043,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83025,8 +83217,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83058,8 +83250,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83260,8 +83452,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83322,8 +83514,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83357,8 +83549,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83384,8 +83576,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83411,8 +83603,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83438,8 +83630,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83465,8 +83657,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83554,8 +83746,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83700,8 +83892,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -83824,8 +84016,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -84084,8 +84276,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -84117,8 +84309,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -84198,8 +84390,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -84223,8 +84415,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -84260,8 +84452,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -84326,8 +84518,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -84403,8 +84595,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -84454,8 +84646,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -84756,8 +84948,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -84973,8 +85165,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85101,8 +85293,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85204,8 +85396,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85245,8 +85437,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85284,8 +85476,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85513,8 +85705,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85553,8 +85745,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85600,8 +85792,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85703,8 +85895,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85815,8 +86007,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85846,8 +86038,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -85903,8 +86095,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86019,8 +86211,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86361,8 +86553,8 @@ metadata:
   labels:
     app.kubernetes.io/instance: prometheus-operator
     app.kubernetes.io/name: grafana
-    app.kubernetes.io/version: 13.2.4
-    helm.sh/chart: grafana-14.0.0
+    app.kubernetes.io/version: 13.3.1
+    helm.sh/chart: grafana-14.5.0
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
   name: prometheus-operator-grafana
@@ -86392,7 +86584,7 @@ metadata:
     app.kubernetes.io/name: kube-state-metrics
     app.kubernetes.io/part-of: metalk8s
     app.kubernetes.io/version: 2.20.0
-    helm.sh/chart: kube-state-metrics-8.6.0
+    helm.sh/chart: kube-state-metrics-9.1.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86417,8 +86609,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-node-exporter
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 1.12.1
-    helm.sh/chart: prometheus-node-exporter-4.60.0
+    app.kubernetes.io/version: 1.13.1
+    helm.sh/chart: prometheus-node-exporter-5.2.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86445,8 +86637,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-alertmanager
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86477,8 +86669,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-coredns
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86486,7 +86678,12 @@ metadata:
   namespace: metalk8s-monitoring
 spec:
   endpoints:
-  - port: http-metrics
+  - authorization:
+      credentials:
+        key: token
+        name: prometheus-operator-prometheus-token
+      type: Bearer
+    port: http-metrics
   jobLabel: jobLabel
   namespaceSelector:
     matchNames:
@@ -86505,8 +86702,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-apiserver
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86522,6 +86719,11 @@ spec:
     metricRelabelings:
     - action: drop
       regex: (etcd_request|apiserver_request_slo|apiserver_request_sli|apiserver_request)_duration_seconds_bucket;(0\.15|0\.2|0\.3|0\.35|0\.4|0\.45|0\.6|0\.7|0\.8|0\.9|1\.25|1\.5|1\.75|2|3|3\.5|4|4\.5|6|7|8|9|15|20|40|45|50)(\.0)?
+      sourceLabels:
+      - __name__
+      - le
+    - action: drop
+      regex: apiserver_watch_events_dispatch_duration_seconds_bucket;(0\.0005|0\.005|0\.025|0\.05|0\.25|0\.5|2\.5)
       sourceLabels:
       - __name__
       - le
@@ -86552,8 +86754,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-kube-controller-manager
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86592,8 +86794,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-kube-etcd
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86601,7 +86803,12 @@ metadata:
   namespace: metalk8s-monitoring
 spec:
   endpoints:
-  - port: http-metrics
+  - authorization:
+      credentials:
+        key: token
+        name: prometheus-operator-prometheus-token
+      type: Bearer
+    port: http-metrics
   jobLabel: jobLabel
   namespaceSelector:
     matchNames:
@@ -86620,8 +86827,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-kube-proxy
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86629,7 +86836,12 @@ metadata:
   namespace: metalk8s-monitoring
 spec:
   endpoints:
-  - port: http-metrics
+  - authorization:
+      credentials:
+        key: token
+        name: prometheus-operator-prometheus-token
+      type: Bearer
+    port: http-metrics
   jobLabel: jobLabel
   namespaceSelector:
     matchNames:
@@ -86648,8 +86860,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-kube-scheduler
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86688,8 +86900,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-kubelet
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86812,8 +87024,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-operator
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
@@ -86840,8 +87052,8 @@ metadata:
     app.kubernetes.io/managed-by: salt
     app.kubernetes.io/name: prometheus-operator-prometheus
     app.kubernetes.io/part-of: metalk8s
-    app.kubernetes.io/version: 92.10.0
-    chart: kube-prometheus-stack-92.10.0
+    app.kubernetes.io/version: 93.9.0
+    chart: kube-prometheus-stack-93.9.0
     heritage: metalk8s
     metalk8s.scality.com/monitor: ''
     release: prometheus-operator
