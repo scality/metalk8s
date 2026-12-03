@@ -483,9 +483,9 @@ packaging==26.2 \
     # via
     #   pytest
     #   pytest-bdd
-paramiko==5.0.0 \
-    --hash=sha256:36763b5b95c2a0dcfdf1abc48e48156ee425b21efe2f0e787c2dd5a95c0e5e79 \
-    --hash=sha256:b7044611c30140d9a75261653210e2002977b71a0497ff3ba0d98d7edbf62f7c
+paramiko==5.0.1 \
+    --hash=sha256:126ff26677a7cb1504c4ea5a5a7a168b14abee3972ac72657e31efca68977f03 \
+    --hash=sha256:5c2d9e6293a221f8bb39a65de198a8ce3350390cbd4578a559c1bc016c1d7f2d
     # via -r tests/requirements.in
 parse==1.21.1 \
     --hash=sha256:55339ca698019815df3b8e8b550e5933933527e623b0cdf1ca2f404da35ffb47 \
