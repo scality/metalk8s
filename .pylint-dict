@@ -59,6 +59,8 @@ mypy
 namespace
 nginx
 observability
+OCI
+oci
 pdf
 parameterized
 picklable
@@ -113,3 +115,5 @@ Mio
 RulesGroup
 UI
 UIs
+Grafana
+loki

@@ -1,16 +1,18 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useShellConfig } from '../initFederation/ShellConfigProvider';
 
 // Fallback Guardian origin for local development when shell config omits it.
 const GUARDIAN_ORIGIN_FALLBACK = 'http://localhost:8080';
 
-export type PendingPrompt = { prompt: string; promptId: string };
+/** `preferredTools`: the tools the asking page expects the assistant to start with. */
+export type PendingPrompt = { prompt: string; promptId: string; preferredTools?: string[] };
 
 type GuardianDrawerContextValue = {
   isOpen: boolean;
   toggle: () => void;
   /** Separate from `toggle`, which would CLOSE an already-open drawer. */
   open: () => void;
+  close: () => void;
   /** A question waiting for the iframe, cleared once delivered. */
   pendingPrompt: PendingPrompt | null;
   setPendingPrompt: (prompt: PendingPrompt) => void;
@@ -31,6 +33,7 @@ const GuardianDrawerContext = createContext<GuardianDrawerContextValue>({
   isOpen: false,
   toggle: () => {},
   open: () => {},
+  close: () => {},
   pendingPrompt: null,
   setPendingPrompt: () => {},
   clearPendingPrompt: () => {},
@@ -38,12 +41,19 @@ const GuardianDrawerContext = createContext<GuardianDrawerContextValue>({
   guardianOrigin: GUARDIAN_ORIGIN_FALLBACK,
 });
 
+// Apart from the drawer's context, the setter in a context of its own: a page handing over its
+// background must re-render the drawer only, not the navbar, which would remount the page.
+const AssistantBackgroundContext = createContext<string | null>(null);
+const SetAssistantBackgroundContext = createContext<(background: string | null) => void>(() => {});
+
 export const GuardianDrawerProvider = ({ children }: { children: React.ReactNode }) => {
   const [isOpen, setIsOpen] = useState(false);
   const toggle = useCallback(() => setIsOpen((v) => !v), []);
   const open = useCallback(() => setIsOpen(true), []);
+  const close = useCallback(() => setIsOpen(false), []);
   const [pendingPrompt, setPendingPrompt] = useState<PendingPrompt | null>(null);
   const clearPendingPrompt = useCallback(() => setPendingPrompt(null), []);
+  const [assistantBackground, setAssistantBackground] = useState<string | null>(null);
 
   const { config } = useShellConfig();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -53,13 +63,17 @@ export const GuardianDrawerProvider = ({ children }: { children: React.ReactNode
   const guardianOrigin = (config.guardianOrigin || GUARDIAN_ORIGIN_FALLBACK).replace(/\/+$/, '');
 
   const value = useMemo(
-    () => ({ isOpen, toggle, open, pendingPrompt, setPendingPrompt, clearPendingPrompt, iframeRef, guardianOrigin }),
-    [isOpen, toggle, open, pendingPrompt, clearPendingPrompt, guardianOrigin],
+    () => ({ isOpen, toggle, open, close, pendingPrompt, setPendingPrompt, clearPendingPrompt, iframeRef, guardianOrigin }),
+    [isOpen, toggle, open, close, pendingPrompt, clearPendingPrompt, guardianOrigin],
   );
 
   return (
     <GuardianDrawerContext.Provider value={value}>
-      {children}
+      <SetAssistantBackgroundContext.Provider value={setAssistantBackground}>
+        <AssistantBackgroundContext.Provider value={assistantBackground}>
+          {children}
+        </AssistantBackgroundContext.Provider>
+      </SetAssistantBackgroundContext.Provider>
     </GuardianDrawerContext.Provider>
   );
 };
@@ -81,14 +95,37 @@ export const useAskAssistant = () => {
   const isAvailable = Boolean(config.guardianOrigin && config.canUseGuardian);
 
   const ask = useCallback(
-    (prompt: string, promptId?: string) => {
+    (prompt: string, promptId?: string, preferredTools?: string[]) => {
       const asked = prompt.trim();
       if (!isAvailable || !asked) return;
       open();
-      setPendingPrompt({ prompt: asked, promptId: promptId || asked });
+      setPendingPrompt({
+        prompt: asked,
+        promptId: promptId || asked,
+        ...(preferredTools && preferredTools.length > 0 && { preferredTools }),
+      });
     },
     [isAvailable, open, setPendingPrompt],
   );
 
   return { ask, isAvailable };
 };
+
+/**
+ * Paint `background` behind the assistant while the calling page is mounted, for a page whose own
+ * background should carry on under the drawer. Laid out against the window
+ * (`background-attachment: fixed`), so the page paints the same value fixed too and the two meet
+ * seamlessly. Shows only where Guardian drops its own background.
+ *
+ * Exposed through useShellHooks: the drawer sits beside the application, out of its reach.
+ */
+export const useAssistantBackground = (background: string) => {
+  const setAssistantBackground = useContext(SetAssistantBackgroundContext);
+  useEffect(() => {
+    setAssistantBackground(background);
+    return () => setAssistantBackground(null);
+  }, [background, setAssistantBackground]);
+};
+
+/** The background the page on screen handed over, for the drawer to paint. */
+export const useHandedAssistantBackground = () => useContext(AssistantBackgroundContext);
