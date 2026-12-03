@@ -53,6 +53,10 @@ export type ShellJSONFileConfig = {
   guardianOrigin?: string;
   guardianSource?: string;
 
+  // OTLP/HTTP logs endpoint, absolute or relative to the UI origin, that page
+  // views are sent to. No telemetry is sent when it is not set.
+  telemetryLogsUrl?: string;
+
   // for IDP that does not support user groups (ie: Dex)
   userGroupsMapping?: UserGroupsMapping;
 

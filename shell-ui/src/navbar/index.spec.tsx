@@ -9,7 +9,7 @@ import { render, screen, waitFor, act } from '@testing-library/react';
 import { useAuth } from 'oidc-react';
 import { SolutionsNavbar } from '.';
 import { WithInitFederationProviders } from '../FederatedApp';
-import { configurationHandlers } from '../FederatedApp.spec';
+import { configurationHandlers } from '../__TESTS__/configurationHandlers';
 import NotificationCenterProvider from '../NotificationCenterProvider';
 import { FirstTimeLoginProvider } from '../auth/FirstTimeLoginProvider';
 import { ShellConfigProvider } from '../initFederation/ShellConfigProvider';
