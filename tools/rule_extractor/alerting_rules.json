@@ -206,7 +206,7 @@
     {
         "message": "Bond {{ $labels.master }} on {{ $labels.instance }} has fewer enslaved ports than on other nodes.",
         "name": "NodeBondingPortMissing",
-        "query": "node_bonding_slaves{job=\"node-exporter\"} < on (master) group_left () max by (master) (node_bonding_slaves{job=\"node-exporter\"})",
+        "query": "node_bonding_slaves{job=\"node-exporter\",master!~\"^$\"} < on (master) group_left () max by (master) (node_bonding_slaves{job=\"node-exporter\",master!~\"^$\"})",
         "severity": "warning"
     },
     {
