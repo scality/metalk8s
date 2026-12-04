@@ -187,6 +187,8 @@ Nodes
    KubeletServerCertificateExpiration, Warning
    KubeletServerCertificateRenewalErrors, Warning
    KubeletTooManyPods, Warning
+   NodeBondingDegraded, Warning
+   NodeBondingPortMissing, Warning
    NodeClockNotSynchronising, Warning
    NodeClockSkewDetected, Warning
    NodeRAIDDiskFailure, Warning
@@ -669,6 +671,8 @@ Network
    "NodeHighNumberConntrackEntriesUsed", "Warning", "Need to filter on the proper cp interface"
    "NodeNetworkTransmitErrs", "Warning", "Need to filter on the proper cp interface"
    "NodeNetworkInterfaceFlapping", "Warning", "Need to filter on the proper cp interface"
+   "NodeBondingDegraded", "Warning", "Need to filter on the proper cp interface"
+   "NodeBondingPortMissing", "Warning", "Need to filter on the proper cp interface"
 
 
 .. _WorkloadPlaneNetworkDegraded:
@@ -690,6 +694,8 @@ Network
    "NodeHighNumberConntrackEntriesUsed", "Warning", "Need to filter on the proper wp interface"
    "NodeNetworkTransmitErrs", "Warning", "Need to filter on the proper wp interface"
    "NodeNetworkInterfaceFlapping", "Warning", "Need to filter on the proper wp interface"
+   "NodeBondingDegraded", "Warning", "Need to filter on the proper wp interface"
+   "NodeBondingPortMissing", "Warning", "Need to filter on the proper wp interface"
 
 .. note::
 

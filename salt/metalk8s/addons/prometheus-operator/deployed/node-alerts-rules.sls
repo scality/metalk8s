@@ -187,6 +187,20 @@ spec:
       expr: (node_nf_conntrack_entries / node_nf_conntrack_entries_limit) > {% endraw %}{{ rules.node_exporter.node_high_number_conntrack_entries_used.warning.threshold }}{% raw %}
       labels:
         severity: warning
+    - alert: NodeBondingPortMissing
+      annotations:
+        description: Bond {{ $labels.master }} on {{ $labels.instance }} has fewer
+          enslaved ports than the same bond on other nodes, probably because a
+          configured port is missing (e.g. no carrier when the bond was activated).
+        summary: Bond {{ $labels.master }} on {{ $labels.instance }} has fewer
+          enslaved ports than on other nodes.
+      expr: |-
+        node_bonding_slaves{job="node-exporter"}
+          < on (master) group_left ()
+        max by (master) (node_bonding_slaves{job="node-exporter"})
+      for: {% endraw %}{{ rules.node_exporter.node_bonding_port_missing.warning.duration }}{% raw %}
+      labels:
+        severity: warning
     - alert: NodeClockSkewDetected
       annotations:
         message: Clock on {{ $labels.instance }} is out of sync by more than 300s.
