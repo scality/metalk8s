@@ -7,13 +7,14 @@
  
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
-@@ -17,32 +17,102 @@
+@@ -17,51 +17,101 @@
  package v1alpha1
  
  import (
 +	"sync"
 +
  	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+ 	"k8s.io/apimachinery/pkg/runtime"
  )
  
 +const (
@@ -28,7 +29,6 @@
  // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
  // NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
  
--// ClusterConfigSpec defines the desired state of ClusterConfig.
 +type ManagedVirtualIPSource struct {
 +	// and will be used to reach the Ingress
 +	// A Virtual IP address that will be managed by the Operator
@@ -60,15 +60,17 @@
 +	VirtualIPPools map[string]VirtualIPPoolSpec `json:"virtualIPPools,omitempty"`
 +}
 +
-+// ClusterConfigSpec defines the desired state of ClusterConfig
+ // ClusterConfigSpec defines the desired state of ClusterConfig
  type ClusterConfigSpec struct {
  	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
  	// Important: Run "make" to regenerate code after modifying this file
+-	// The following markers will use OpenAPI v3 schema to validate the value
+-	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
  
--	// Foo is an example field of ClusterConfig. Edit clusterconfig_types.go to remove/update
--	Foo string `json:"foo,omitempty"`
+-	// foo is an example field of ClusterConfig. Edit clusterconfig_types.go to remove/update
 +	// Information about the Control Plane.
-+	// +optional
+ 	// +optional
+-	Foo *string `json:"foo,omitempty"`
 +	ControlPlane ControlPlaneSpec `json:"controlPlane,omitempty"`
 +
 +	// Information about the Workload Plane.
@@ -93,12 +95,26 @@
  type ClusterConfigStatus struct {
  	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
  	// Important: Run "make" to regenerate code after modifying this file
-+
+ 
+-	// For Kubernetes API conventions, see:
+-	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
+-
+-	// conditions represent the current state of the ClusterConfig resource.
+-	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
+-	//
+-	// Standard condition types include:
+-	// - "Available": the resource is fully functional
+-	// - "Progressing": the resource is being created or updated
+-	// - "Degraded": the resource failed to reach or maintain its desired state
+-	//
+-	// The status of each condition is one of True, False, or Unknown.
 +	// List of conditions for the ClusterConfig
 +	// +patchMergeKey=type
 +	// +patchStrategy=merge
-+	// +listType=map
-+	// +listMapKey=type
+ 	// +listType=map
+ 	// +listMapKey=type
+-	// +optional
+-	Conditions []metav1.Condition `json:"conditions,omitempty"`
 +	Conditions []Condition `json:"conditions,omitempty" patchStrategy:"merge" patchMergeKey:"type" protobuf:"bytes,1,rep,name=conditions"`
 +
 +	// Control Plane Information
@@ -113,13 +129,20 @@
 +//+kubebuilder:resource:scope=Cluster,shortName=cc
 +//+kubebuilder:printcolumn:name="Control-Plane-Url",type="string",JSONPath=".status.controlPlane.ingress.endpoint",description="The URL to reach the Control Plane Ingress"
  
--// ClusterConfig is the Schema for the clusterconfigs API.
-+// ClusterConfig is the Schema for the clusterconfigs API
+ // ClusterConfig is the Schema for the clusterconfigs API
  type ClusterConfig struct {
- 	metav1.TypeMeta   `json:",inline"`
- 	metav1.ObjectMeta `json:"metadata,omitempty"`
-@@ -51,9 +121,59 @@
- 	Status ClusterConfigStatus `json:"status,omitempty"`
+@@ -72,15 +122,65 @@
+ 	metav1.ObjectMeta `json:"metadata,omitzero"`
+ 
+ 	// spec defines the desired state of ClusterConfig
+-	// +required
+-	Spec ClusterConfigSpec `json:"spec"`
++	// +optional
++	Spec ClusterConfigSpec `json:"spec,omitempty"`
+ 
+ 	// status defines the observed state of ClusterConfig
+ 	// +optional
+ 	Status ClusterConfigStatus `json:"status,omitzero"`
  }
  
 -// +kubebuilder:object:root=true
@@ -175,8 +198,5 @@
 +
 +//+kubebuilder:object:root=true
  
--// ClusterConfigList contains a list of ClusterConfig.
-+// ClusterConfigList contains a list of ClusterConfig
+ // ClusterConfigList contains a list of ClusterConfig
  type ClusterConfigList struct {
- 	metav1.TypeMeta `json:",inline"`
- 	metav1.ListMeta `json:"metadata,omitempty"`

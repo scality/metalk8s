@@ -1,7 +1,7 @@
 repo: github.com/scality/metalk8s/operator
 domain: metalk8s.scality.com
 
-kubebuilder_version: v4.6.0
+kubebuilder_version: v4.16.0
 
 # Year written in the license headers. Kubebuilder writes the current
 # year, which would change the scaffold and break patches every January.
@@ -38,6 +38,7 @@ raw_copy:
 
 # Files/dirs to delete from the scaffold (not needed or incompatible).
 delete:
+  - AGENTS.md
   - .devcontainer
   - .github
   - internal/controller/clusterconfig_controller_test.go

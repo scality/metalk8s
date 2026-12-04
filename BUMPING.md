@@ -174,7 +174,7 @@ This guide is applied for both `metalk8s-operator` and `storage-operator`.
 Target versions are pinned in `tools/upgrade-kubebuilder/<name>/config.yaml`:
 
 ```yaml
-kubebuilder_version: v4.6.0      # target Kubebuilder release
+kubebuilder_version: v4.16.0     # target Kubebuilder release
 copyright_year: 2026             # year written in the license headers
 go_toolchain: go1.27.4           # pin Go toolchain (for GOTOOLCHAIN)
 k8s_libs: v0.33.13               # pin k8s.io libs version
@@ -182,15 +182,17 @@ k8s_libs: v0.33.13               # pin k8s.io libs version
 # or k8s_libs is pinned past what Kubebuilder scaffolds.
 # controller_runtime: v0.21.0    # pin sigs.k8s.io/controller-runtime
 # controller_tools: v0.18.0      # pin CONTROLLER_TOOLS_VERSION in the Makefile
-golangci_lint: v2.14.0           # pin GOLANGCI_LINT_VERSION in the Makefile
+golangci_lint: v2.14.0           # pin GOLANGCI_LINT_VERSION and .custom-gcl.yml
 ```
 
 Kubebuilder writes the current year in the license headers. The script
-replaces it with `copyright_year`, so the scaffold and the patches do not
-change every January.
+replaces it with `copyright_year`, and sets the Makefile `YEAR` used by
+`make generate` to it, so the scaffold, the generated code and the patches
+do not change every January.
 
-The Dockerfile builder image follows `go_toolchain` (e.g. `go1.27.4` gives
-`golang:1.27`).
+The Dockerfile builder image (`BASE_IMAGE`) follows `go_toolchain` (e.g.
+`go1.27.4` gives `golang:1.27`). `k8s_libs` pins `k8s.io/api`,
+`k8s.io/apimachinery`, `k8s.io/client-go` and `k8s.io/streaming`.
 
 After scaffolding, the script detects the latest available versions (Kubebuilder
 from GitHub, Go and k8s.io patches from go.dev / module proxy) and compares with

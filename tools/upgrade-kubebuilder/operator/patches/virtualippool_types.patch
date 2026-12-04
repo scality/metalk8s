@@ -7,19 +7,19 @@
  
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
-@@ -17,31 +17,90 @@
+@@ -17,6 +17,8 @@
  package v1alpha1
  
  import (
 +	appsv1 "k8s.io/api/apps/v1"
 +	corev1 "k8s.io/api/core/v1"
  	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+ 	"k8s.io/apimachinery/pkg/runtime"
  )
- 
+@@ -24,43 +26,80 @@
  // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
  // NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
  
--// VirtualIPPoolSpec defines the desired state of VirtualIPPool.
 +type SpreadConstraintSpec struct {
 +	// Topology label to use to spread the Virtual IPs
 +	TopologyKey string `json:"topologyKey"`
@@ -53,18 +53,20 @@
 +// +kubebuilder:validation:Format=ipv4
 +type IPAddress string
 +
-+// VirtualIPPoolSpec defines the desired state of VirtualIPPool
+ // VirtualIPPoolSpec defines the desired state of VirtualIPPool
  type VirtualIPPoolSpec struct {
  	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
  	// Important: Run "make" to regenerate code after modifying this file
+-	// The following markers will use OpenAPI v3 schema to validate the value
+-	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
  
--	// Foo is an example field of VirtualIPPool. Edit virtualippool_types.go to remove/update
--	Foo string `json:"foo,omitempty"`
+-	// foo is an example field of VirtualIPPool. Edit virtualippool_types.go to remove/update
 +	// Node Selector to deploy the Virtual IPs manager
 +	// +optional
 +	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 +	// Tolerations to deploy the Virtual IPs manager
-+	// +optional
+ 	// +optional
+-	Foo *string `json:"foo,omitempty"`
 +	Tolerations []corev1.Toleration `json:"tolerations,omitempty"`
 +	// Spread constraints for the Virtual IPs
 +	// NOTE: Not supported yet
@@ -85,12 +87,26 @@
  type VirtualIPPoolStatus struct {
  	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
  	// Important: Run "make" to regenerate code after modifying this file
-+
+ 
+-	// For Kubernetes API conventions, see:
+-	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
+-
+-	// conditions represent the current state of the VirtualIPPool resource.
+-	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
+-	//
+-	// Standard condition types include:
+-	// - "Available": the resource is fully functional
+-	// - "Progressing": the resource is being created or updated
+-	// - "Degraded": the resource failed to reach or maintain its desired state
+-	//
+-	// The status of each condition is one of True, False, or Unknown.
 +	// List of conditions for the VirtualIPPool
 +	// +patchMergeKey=type
 +	// +patchStrategy=merge
-+	// +listType=map
-+	// +listMapKey=type
+ 	// +listType=map
+ 	// +listMapKey=type
+-	// +optional
+-	Conditions []metav1.Condition `json:"conditions,omitempty"`
 +	Conditions []Condition `json:"conditions,omitempty" patchStrategy:"merge" patchMergeKey:"type" protobuf:"bytes,1,rep,name=conditions"`
  }
  
@@ -100,13 +116,20 @@
 +//+kubebuilder:subresource:status
 +//+kubebuilder:resource:shortName=vipp
  
--// VirtualIPPool is the Schema for the virtualippools API.
-+// VirtualIPPool is the Schema for the virtualippools API
+ // VirtualIPPool is the Schema for the virtualippools API
  type VirtualIPPool struct {
- 	metav1.TypeMeta   `json:",inline"`
- 	metav1.ObjectMeta `json:"metadata,omitempty"`
-@@ -50,9 +109,59 @@
- 	Status VirtualIPPoolStatus `json:"status,omitempty"`
+@@ -71,15 +110,65 @@
+ 	metav1.ObjectMeta `json:"metadata,omitzero"`
+ 
+ 	// spec defines the desired state of VirtualIPPool
+-	// +required
+-	Spec VirtualIPPoolSpec `json:"spec"`
++	// +optional
++	Spec VirtualIPPoolSpec `json:"spec,omitempty"`
+ 
+ 	// status defines the observed state of VirtualIPPool
+ 	// +optional
+ 	Status VirtualIPPoolStatus `json:"status,omitzero"`
  }
  
 -// +kubebuilder:object:root=true
@@ -162,8 +185,5 @@
 +
 +//+kubebuilder:object:root=true
  
--// VirtualIPPoolList contains a list of VirtualIPPool.
-+// VirtualIPPoolList contains a list of VirtualIPPool
+ // VirtualIPPoolList contains a list of VirtualIPPool
  type VirtualIPPoolList struct {
- 	metav1.TypeMeta `json:",inline"`
- 	metav1.ListMeta `json:"metadata,omitempty"`

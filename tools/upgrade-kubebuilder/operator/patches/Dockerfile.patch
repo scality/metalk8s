@@ -1,17 +1,14 @@
 --- a/Dockerfile
 +++ b/Dockerfile
-@@ -15,13 +15,20 @@
- COPY cmd/main.go cmd/main.go
- COPY api/ api/
- COPY internal/ internal/
-+COPY pkg/ pkg/
-+COPY version/ version/
-+
+@@ -16,12 +16,17 @@
+ # Copy the Go source (relies on .dockerignore to filter)
+ COPY . .
+ 
 +# Version of the project, e.g. `git describe --always --long --dirty --broken`
 +ARG METALK8S_VERSION
- 
++
  # Build
- # the GOARCH has not a default value to allow the binary be built according to the host where the command
+ # the GOARCH has no default value to allow the binary to be built according to the host where the command
  # was called. For example, if we call make docker-build in a local env which has the Apple Silicon M1 SO
  # the docker BUILDPLATFORM arg will be linux/arm64 when for Apple x86 it will be linux/amd64. Therefore,
  # by leaving it empty we can ensure that the container and binary shipped on it will have the same platform.
@@ -22,7 +19,7 @@
  
  # Use distroless as minimal base image to package the manager binary
  # Refer to https://github.com/GoogleContainerTools/distroless for more details
-@@ -31,3 +38,40 @@
+@@ -31,3 +36,40 @@
  USER 65532:65532
  
  ENTRYPOINT ["/manager"]

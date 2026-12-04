@@ -7,7 +7,7 @@
  
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
-@@ -17,32 +17,152 @@
+@@ -17,51 +17,151 @@
  package v1alpha1
  
  import (
@@ -17,13 +17,13 @@
 +	corev1 "k8s.io/api/core/v1"
 +	"k8s.io/apimachinery/pkg/api/resource"
  	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+ 	"k8s.io/apimachinery/pkg/runtime"
 +	"k8s.io/apimachinery/pkg/types"
  )
  
  // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
  // NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
  
--// VolumeSpec defines the desired state of Volume.
 +type SparseLoopDeviceVolumeSource struct {
 +	// Size of the generated sparse file backing the PersistentVolume.
 +	Size resource.Quantity `json:"size"`
@@ -48,13 +48,14 @@
 +	LVMLogicalVolume *LVMLVSource                  `json:"lvmLogicalVolume,omitempty"`
 +}
 +
-+// VolumeSpec defines the desired state of Volume
+ // VolumeSpec defines the desired state of Volume
  type VolumeSpec struct {
  	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
  	// Important: Run "make" to regenerate code after modifying this file
+-	// The following markers will use OpenAPI v3 schema to validate the value
+-	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
  
--	// Foo is an example field of Volume. Edit volume_types.go to remove/update
--	Foo string `json:"foo,omitempty"`
+-	// foo is an example field of Volume. Edit volume_types.go to remove/update
 +	// Name of the node on which the volume is available.
 +	NodeName types.NodeName `json:"nodeName"`
 +
@@ -83,10 +84,12 @@
 +	// +kubebuilder:pruning:PreserveUnknownFields
 +	Metadata metav1.ObjectMeta `json:"metadata,omitempty"`
 +	// Specification of the Persistent Volume.
-+	// +optional
+ 	// +optional
+-	Foo *string `json:"foo,omitempty"`
 +	Spec corev1.PersistentVolumeSpec `json:"spec,omitempty"`
-+}
-+
+ }
+ 
+-// VolumeStatus defines the observed state of Volume.
 +type VolumePhase string
 +
 +// TODO: kept for temporary compatibility, to be removed.
@@ -135,17 +138,30 @@
 +	Reason ConditionReason `json:"reason,omitempty"`
 +	// Human readable message indicating details about last transition.
 +	Message string `json:"message,omitempty"`
- }
- 
--// VolumeStatus defines the observed state of Volume.
++}
++
 +// VolumeStatus defines the observed state of Volume
  type VolumeStatus struct {
  	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
  	// Important: Run "make" to regenerate code after modifying this file
-+
+ 
+-	// For Kubernetes API conventions, see:
+-	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
+-
+-	// conditions represent the current state of the Volume resource.
+-	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
+-	//
+-	// Standard condition types include:
+-	// - "Available": the resource is fully functional
+-	// - "Progressing": the resource is being created or updated
+-	// - "Degraded": the resource failed to reach or maintain its desired state
+-	//
+-	// The status of each condition is one of True, False, or Unknown.
 +	// List of conditions through which the Volume has or has not passed.
-+	// +listType=map
-+	// +listMapKey=type
+ 	// +listType=map
+ 	// +listMapKey=type
+-	// +optional
+-	Conditions []metav1.Condition `json:"conditions,omitempty"`
 +	Conditions []VolumeCondition `json:"conditions,omitempty"`
 +
 +	// Job in progress
@@ -163,13 +179,20 @@
 +//+kubebuilder:printcolumn:name="Node",type="string",JSONPath=".spec.nodeName",description="The node on which the volume is available"
 +//+kubebuilder:printcolumn:name="StorageClass",type="string",JSONPath=".spec.storageClassName",description="The storage class of the volume"
  
--// Volume is the Schema for the volumes API.
-+// Volume is the Schema for the volumes API
+ // Volume is the Schema for the volumes API
  type Volume struct {
- 	metav1.TypeMeta   `json:",inline"`
- 	metav1.ObjectMeta `json:"metadata,omitempty"`
-@@ -51,9 +171,171 @@
- 	Status VolumeStatus `json:"status,omitempty"`
+@@ -72,15 +172,177 @@
+ 	metav1.ObjectMeta `json:"metadata,omitzero"`
+ 
+ 	// spec defines the desired state of Volume
+-	// +required
+-	Spec VolumeSpec `json:"spec"`
++	// +optional
++	Spec VolumeSpec `json:"spec,omitempty"`
+ 
+ 	// status defines the observed state of Volume
+ 	// +optional
+ 	Status VolumeStatus `json:"status,omitzero"`
  }
  
 -// +kubebuilder:object:root=true
@@ -337,8 +360,5 @@
 +
 +//+kubebuilder:object:root=true
  
--// VolumeList contains a list of Volume.
-+// VolumeList contains a list of Volume
+ // VolumeList contains a list of Volume
  type VolumeList struct {
- 	metav1.TypeMeta `json:",inline"`
- 	metav1.ListMeta `json:"metadata,omitempty"`

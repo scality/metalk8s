@@ -44,7 +44,7 @@ spec:
           metadata:
             type: object
           spec:
-            description: ClusterConfigSpec defines the desired state of ClusterConfig
+            description: spec defines the desired state of ClusterConfig
             properties:
               controlPlane:
                 description: Information about the Control Plane.
@@ -174,7 +174,7 @@ spec:
                 type: object
             type: object
           status:
-            description: ClusterConfigStatus defines the observed state of ClusterConfig
+            description: status defines the observed state of ClusterConfig
             properties:
               conditions:
                 description: List of conditions for the ClusterConfig

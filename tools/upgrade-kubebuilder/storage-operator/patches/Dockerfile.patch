@@ -1,14 +1,6 @@
 --- a/Dockerfile
 +++ b/Dockerfile
-@@ -15,6 +15,7 @@
- COPY cmd/main.go cmd/main.go
- COPY api/ api/
- COPY internal/ internal/
-+COPY salt/ salt/
- 
- # Build
- # the GOARCH has not a default value to allow the binary be built according to the host where the command
-@@ -31,3 +32,40 @@
+@@ -31,3 +31,40 @@
  USER 65532:65532
  
  ENTRYPOINT ["/manager"]

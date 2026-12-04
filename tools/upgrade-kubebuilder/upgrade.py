@@ -73,8 +73,13 @@ _URL_GO_MODULE_GOMOD: Final = "https://proxy.golang.org/{module}/@v/{version}.mo
 _HTTP_RETRIES: Final = 3
 
 # k8s.io libraries bumped together (lock-step releases).
-_K8S_LIBS: Final = ("k8s.io/api", "k8s.io/apimachinery", "k8s.io/client-go")
-# We only query one module on the proxy — all three share the same version.
+_K8S_LIBS: Final = (
+    "k8s.io/api",
+    "k8s.io/apimachinery",
+    "k8s.io/client-go",
+    "k8s.io/streaming",
+)
+# We only query one module on the proxy — they all share the same version.
 _K8S_LIB_MODULE: Final = _K8S_LIBS[0]
 _CONTROLLER_RUNTIME: Final = "sigs.k8s.io/controller-runtime"
 
@@ -82,6 +87,7 @@ _CONTROLLER_RUNTIME: Final = "sigs.k8s.io/controller-runtime"
 _MAKEFILE_TOOL_PINS: Final = {
     "controller_tools": "CONTROLLER_TOOLS_VERSION",
     "golangci_lint": "GOLANGCI_LINT_VERSION",
+    "copyright_year": "YEAR",
 }
 
 # ---------------------------------------------------------------------------
@@ -553,6 +559,8 @@ def _pin_copyright_year(cfg: dict[str, Any]) -> None:
 
     Kubebuilder writes the current year, so without this the scaffold,
     and every patch whose context holds it, would change each January.
+    Generated files take theirs from the Makefile YEAR, pinned with the
+    other Makefile variables.
     """
     op_dir: Path = cfg["operator_dir"]
     pinned = f"Copyright {cfg['copyright_year']}."
@@ -749,14 +757,26 @@ def _substitute_placeholders(cfg: dict[str, Any]) -> None:
                 )
         makefile.write_text(text, encoding=_ENCODING)
 
+    # `make lint` builds golangci-lint from this file, at its own version
+    custom_gcl = op_dir / ".custom-gcl.yml"
+    if custom_gcl.exists() and cfg.get("golangci_lint"):
+        text = custom_gcl.read_text(encoding=_ENCODING)
+        text = re.sub(
+            r"^version: .*$",
+            f"version: {cfg['golangci_lint']}",
+            text,
+            flags=re.MULTILINE,
+        )
+        custom_gcl.write_text(text, encoding=_ENCODING)
+
     # Builder image follows the Go toolchain, e.g. go1.26.9 -> golang:1.26
     dockerfile = op_dir / "Dockerfile"
     m_go = re.match(r"go(\d+\.\d+)", cfg.get("go_toolchain", ""))
     if dockerfile.exists() and m_go:
         text = dockerfile.read_text(encoding=_ENCODING)
         text = re.sub(
-            r"^FROM golang:\S+ AS builder$",
-            f"FROM golang:{m_go.group(1)} AS builder",
+            r"^ARG BASE_IMAGE=golang:\S+$",
+            f"ARG BASE_IMAGE=golang:{m_go.group(1)}",
             text,
             flags=re.MULTILINE,
         )
