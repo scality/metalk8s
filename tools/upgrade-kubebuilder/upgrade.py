@@ -555,13 +555,7 @@ def scaffold_project(cfg: dict[str, Any]) -> None:
 
 
 def _pin_copyright_year(cfg: dict[str, Any]) -> None:
-    """Replace the year Kubebuilder writes in license headers.
-
-    Kubebuilder writes the current year, so without this the scaffold,
-    and every patch whose context holds it, would change each January.
-    Generated files take theirs from the Makefile YEAR, pinned with the
-    other Makefile variables.
-    """
+    """Replace the current year Kubebuilder writes in license headers."""
     op_dir: Path = cfg["operator_dir"]
     pinned = f"Copyright {cfg['copyright_year']}."
     current = f"Copyright {datetime.date.today().year}."
@@ -757,7 +751,6 @@ def _substitute_placeholders(cfg: dict[str, Any]) -> None:
                 )
         makefile.write_text(text, encoding=_ENCODING)
 
-    # `make lint` builds golangci-lint from this file, at its own version
     custom_gcl = op_dir / ".custom-gcl.yml"
     if custom_gcl.exists() and cfg.get("golangci_lint"):
         text = custom_gcl.read_text(encoding=_ENCODING)
