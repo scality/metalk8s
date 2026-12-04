@@ -260,6 +260,7 @@ All customizations to scaffold-generated files are stored as GNU unified diff
 files in the `patches/` subdirectory. This includes:
 
 - **Dockerfile** and **Makefile** customizations
+- **`cmd/main.go`**: the `--webhook-port` help, until controller-runtime v0.25
 - **`.dockerignore`**: the buildchain builds the images with docker-py, which
   does not descend into directories excluded by `**`, so the source
   directories are re-included by name. Add any new top-level source directory
