@@ -195,9 +195,9 @@ spec:
         summary: Bond {{ $labels.master }} on {{ $labels.instance }} has fewer
           enslaved ports than on other nodes.
       expr: |-
-        node_bonding_slaves{job="node-exporter"}
+        node_bonding_slaves{job="node-exporter",master!~"{% endraw %}{{ rules.node_exporter.node_bonding_port_missing.warning.ignored_bonds }}{% raw %}"}
           < on (master) group_left ()
-        max by (master) (node_bonding_slaves{job="node-exporter"})
+        max by (master) (node_bonding_slaves{job="node-exporter",master!~"{% endraw %}{{ rules.node_exporter.node_bonding_port_missing.warning.ignored_bonds }}{% raw %}"})
       for: {% endraw %}{{ rules.node_exporter.node_bonding_port_missing.warning.duration }}{% raw %}
       labels:
         severity: warning
