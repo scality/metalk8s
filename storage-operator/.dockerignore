@@ -7,6 +7,10 @@
 # such as !cmd, !api, and !internal.
 # See https://github.com/containers/buildah/issues/6417
 !**/*.go
+!cmd
+!api
+!internal
+!salt
 **/*_test.go
 
 # Re-include Go module files
