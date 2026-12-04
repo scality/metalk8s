@@ -39,7 +39,7 @@ spec:
           metadata:
             type: object
           spec:
-            description: VirtualIPPoolSpec defines the desired state of VirtualIPPool
+            description: spec defines the desired state of VirtualIPPool
             properties:
               addresses:
                 description: Virtual IP addresses to use
@@ -129,7 +129,7 @@ spec:
             - addresses
             type: object
           status:
-            description: VirtualIPPoolStatus defines the observed state of VirtualIPPool
+            description: status defines the observed state of VirtualIPPool
             properties:
               conditions:
                 description: List of conditions for the VirtualIPPool
