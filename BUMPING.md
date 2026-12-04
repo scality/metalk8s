@@ -175,6 +175,7 @@ Target versions are pinned in `tools/upgrade-kubebuilder/<name>/config.yaml`:
 
 ```yaml
 kubebuilder_version: v4.6.0      # target Kubebuilder release
+copyright_year: 2026             # year written in the license headers
 go_toolchain: go1.27.4           # pin Go toolchain (for GOTOOLCHAIN)
 k8s_libs: v0.33.13               # pin k8s.io libs version
 # Optional: pins applied on top of the scaffold, needed when go_toolchain
@@ -183,6 +184,10 @@ k8s_libs: v0.33.13               # pin k8s.io libs version
 # controller_tools: v0.18.0      # pin CONTROLLER_TOOLS_VERSION in the Makefile
 golangci_lint: v2.14.0           # pin GOLANGCI_LINT_VERSION in the Makefile
 ```
+
+Kubebuilder writes the current year in the license headers. The script
+replaces it with `copyright_year`, so the scaffold and the patches do not
+change every January.
 
 The Dockerfile builder image follows `go_toolchain` (e.g. `go1.27.4` gives
 `golang:1.27`).
@@ -242,7 +247,7 @@ Each operator has a config directory at `tools/upgrade-kubebuilder/<name>/` cont
 `config.yaml` and a `patches/` subdirectory. The config fields are:
 
 - **Versions**: `kubebuilder_version`, `go_toolchain` (optional pin), `k8s_libs` (optional pin), `controller_runtime` (optional pin), `controller_tools` (optional pin), `golangci_lint` (optional pin)
-- **Scaffold**: `repo`, `domain`, `apis` (with `group`, `version`, `kind`, `namespaced`). The operator name is derived from the config directory name.
+- **Scaffold**: `repo`, `domain`, `copyright_year`, `apis` (with `group`, `version`, `kind`, `namespaced`). The operator name is derived from the config directory name.
 - **Raw copy**: `raw_copy` -- directories or files copied as-is from backup (purely custom code with no scaffold equivalent: `pkg/`, `version/`, `config/metalk8s/`, `salt/`, individual test/helper files)
 - **Post-processing**: `extra_commands`
 

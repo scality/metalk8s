@@ -3,6 +3,10 @@ domain: metalk8s.scality.com
 
 kubebuilder_version: v4.6.0
 
+# Year written in the license headers. Kubebuilder writes the current
+# year, which would change the scaffold and break patches every January.
+copyright_year: 2026
+
 # Optional: pin versions. If absent, the script detects the latest
 # patch from the scaffold's go.mod and auto-pins them here.
 go_toolchain: go1.27.4

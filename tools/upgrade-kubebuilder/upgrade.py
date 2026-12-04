@@ -30,6 +30,7 @@ Requires: go, curl, patch, pyyaml (pip install pyyaml)
 """
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -198,7 +199,7 @@ def load_config(config_dir: str, operator_dir: str) -> dict[str, Any]:
     with config_file.open(encoding=_ENCODING) as f:
         cfg: dict[str, Any] = yaml.safe_load(f)
 
-    for key in ("repo", "domain", "apis", "kubebuilder_version"):
+    for key in ("repo", "domain", "apis", "kubebuilder_version", "copyright_year"):
         if key not in cfg:
             die(f"Missing required key {key!r} in {config_file}")
 
@@ -542,8 +543,35 @@ def scaffold_project(cfg: dict[str, Any]) -> None:
         _create_api(op_dir, kubebuilder, api, cfg)
 
     _delete_scaffold_files(cfg)
+    _pin_copyright_year(cfg)
 
     log_info("Scaffold complete")
+
+
+def _pin_copyright_year(cfg: dict[str, Any]) -> None:
+    """Replace the year Kubebuilder writes in license headers.
+
+    Kubebuilder writes the current year, so without this the scaffold,
+    and every patch whose context holds it, would change each January.
+    """
+    op_dir: Path = cfg["operator_dir"]
+    pinned = f"Copyright {cfg['copyright_year']}."
+    current = f"Copyright {datetime.date.today().year}."
+    if pinned == current:
+        return
+
+    count = 0
+    for path in op_dir.rglob("*"):
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding=_ENCODING)
+        except UnicodeDecodeError:
+            continue
+        if current in text:
+            path.write_text(text.replace(current, pinned), encoding=_ENCODING)
+            count += 1
+    log_info(f"  Pinned copyright year to {cfg['copyright_year']} in {count} file(s)")
 
 
 def _delete_scaffold_files(cfg: dict[str, Any]) -> None:
