@@ -68,6 +68,9 @@ spec:
       node_high_number_conntrack_entries_used:
         warning:
           threshold: 0.75
+      node_bonding_port_missing:
+        warning:
+          duration: 15m # Time before alerting on a missing bond port
       node_clock_skew_detected:
         warning:
           threshold:
