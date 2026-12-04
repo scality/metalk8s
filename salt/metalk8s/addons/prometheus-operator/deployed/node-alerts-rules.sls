@@ -11,6 +11,7 @@
     )
 %}
 {%- set rules = prometheus.get('spec', {}).get('rules', {}) %}
+{%- set ignored_bonds = rules.node_exporter.node_bonding_port_missing.warning.get('ignored_bonds', '^$') %}
 
 {%- raw %}
 apiVersion: monitoring.coreos.com/v1
@@ -195,9 +196,9 @@ spec:
         summary: Bond {{ $labels.master }} on {{ $labels.instance }} has fewer
           enslaved ports than on other nodes.
       expr: |-
-        node_bonding_slaves{job="node-exporter",master!~"{% endraw %}{{ rules.node_exporter.node_bonding_port_missing.warning.ignored_bonds }}{% raw %}"}
+        node_bonding_slaves{job="node-exporter",master!~{% endraw %}{{ ignored_bonds | tojson }}{% raw %}}
           < on (master) group_left ()
-        max by (master) (node_bonding_slaves{job="node-exporter",master!~"{% endraw %}{{ rules.node_exporter.node_bonding_port_missing.warning.ignored_bonds }}{% raw %}"})
+        max by (master) (node_bonding_slaves{job="node-exporter",master!~{% endraw %}{{ ignored_bonds | tojson }}{% raw %}})
       for: {% endraw %}{{ rules.node_exporter.node_bonding_port_missing.warning.duration }}{% raw %}
       labels:
         severity: warning
