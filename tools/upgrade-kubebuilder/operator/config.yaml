@@ -12,7 +12,9 @@ copyright_year: 2026
 go_toolchain: go1.27.4
 k8s_libs: v0.36.5
 # Optional: pins applied on top of the scaffold, needed when k8s_libs
-# is pinned past what Kubebuilder scaffolds.
+# differs from what Kubebuilder scaffolds. Kubebuilder v4.16.0 scaffolds
+# k8s.io v0.37 and controller-runtime v0.25: we stay on v0.36 and v0.24
+# until that bump is done separately.
 controller_runtime: v0.24.1
 controller_tools: v0.21.0
 golangci_lint: v2.14.0

@@ -179,7 +179,7 @@ copyright_year: 2026             # year written in the license headers
 go_toolchain: go1.27.4           # pin Go toolchain (for GOTOOLCHAIN)
 k8s_libs: v0.33.13               # pin k8s.io libs version
 # Optional: pins applied on top of the scaffold, needed when go_toolchain
-# or k8s_libs is pinned past what Kubebuilder scaffolds.
+# or k8s_libs differs from what Kubebuilder scaffolds (newer or older).
 # controller_runtime: v0.21.0    # pin sigs.k8s.io/controller-runtime
 # controller_tools: v0.18.0      # pin CONTROLLER_TOOLS_VERSION in the Makefile
 golangci_lint: v2.14.0           # pin GOLANGCI_LINT_VERSION and .custom-gcl.yml
