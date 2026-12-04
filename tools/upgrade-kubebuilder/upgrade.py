@@ -752,14 +752,21 @@ def _substitute_placeholders(cfg: dict[str, Any]) -> None:
         makefile.write_text(text, encoding=_ENCODING)
 
     custom_gcl = op_dir / ".custom-gcl.yml"
-    if custom_gcl.exists() and cfg.get("golangci_lint"):
+    if custom_gcl.exists():
         text = custom_gcl.read_text(encoding=_ENCODING)
-        text = re.sub(
-            r"^version: .*$",
-            f"version: {cfg['golangci_lint']}",
-            text,
-            flags=re.MULTILINE,
-        )
+        if cfg.get("golangci_lint"):
+            text = re.sub(
+                r"^version: .*$",
+                f"version: {cfg['golangci_lint']}",
+                text,
+                flags=re.MULTILINE,
+            )
+        if cfg.get("logtools"):
+            text = re.sub(
+                r'(module: "sigs\.k8s\.io/logtools"\n(?:\s+\S.*\n)*?\s+version: )\S+',
+                rf"\g<1>{cfg['logtools']}",
+                text,
+            )
         custom_gcl.write_text(text, encoding=_ENCODING)
 
     # Builder image follows the Go toolchain, e.g. go1.26.9 -> golang:1.26

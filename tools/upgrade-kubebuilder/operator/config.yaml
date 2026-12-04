@@ -15,6 +15,7 @@ k8s_libs: v0.36.5
 controller_runtime: v0.24.1
 controller_tools: v0.21.0
 golangci_lint: v2.14.0
+logtools: v0.11.0
 
 apis:
   - version: v1alpha1

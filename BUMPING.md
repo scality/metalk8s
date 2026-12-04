@@ -183,6 +183,7 @@ k8s_libs: v0.33.13               # pin k8s.io libs version
 # controller_runtime: v0.21.0    # pin sigs.k8s.io/controller-runtime
 # controller_tools: v0.18.0      # pin CONTROLLER_TOOLS_VERSION in the Makefile
 golangci_lint: v2.14.0           # pin GOLANGCI_LINT_VERSION and .custom-gcl.yml
+logtools: v0.11.0                # pin the logcheck plugin in .custom-gcl.yml
 ```
 
 Kubebuilder writes the current year in the license headers. The script
@@ -208,7 +209,7 @@ the pinned values:
   also looked up, and a warning is printed if it is newer than the pin.
 
 These rules apply to `kubebuilder_version`, `go_toolchain` and `k8s_libs`.
-`controller_runtime`, `controller_tools` and `golangci_lint` are not detected:
+`controller_runtime`, `controller_tools`, `golangci_lint` and `logtools` are not detected:
 when pinned, they are applied as is, otherwise the scaffold versions are kept.
 
 Each controller-runtime release requires one k8s.io minor. When `k8s_libs` is
@@ -248,7 +249,7 @@ Options:
 Each operator has a config directory at `tools/upgrade-kubebuilder/<name>/` containing
 `config.yaml` and a `patches/` subdirectory. The config fields are:
 
-- **Versions**: `kubebuilder_version`, `go_toolchain` (optional pin), `k8s_libs` (optional pin), `controller_runtime` (optional pin), `controller_tools` (optional pin), `golangci_lint` (optional pin)
+- **Versions**: `kubebuilder_version`, `go_toolchain` (optional pin), `k8s_libs` (optional pin), `controller_runtime` (optional pin), `controller_tools` (optional pin), `golangci_lint` (optional pin), `logtools` (optional pin)
 - **Scaffold**: `repo`, `domain`, `copyright_year`, `apis` (with `group`, `version`, `kind`, `namespaced`). The operator name is derived from the config directory name.
 - **Raw copy**: `raw_copy` -- directories or files copied as-is from backup (purely custom code with no scaffold equivalent: `pkg/`, `version/`, `config/metalk8s/`, `salt/`, individual test/helper files)
 - **Post-processing**: `extra_commands`
