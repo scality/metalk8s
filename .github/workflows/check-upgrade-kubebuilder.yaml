@@ -42,13 +42,14 @@ jobs:
             --yes
       - name: Verify no drift from upgrade tooling
         run: |
-          if git diff --quiet "${{ inputs.operator-dir }}"; then
+          if [ -z "$(git status --porcelain -- "${{ inputs.operator-dir }}")" ]; then
             echo "No drift detected in ${{ inputs.operator-dir }}"
           else
             echo "::error::${{ inputs.operator-dir }}/ differs from what the upgrade tool produces. Run the upgrade tool locally and commit the result, or update the upgrade config/patches."
+            git add --intent-to-add -- "${{ inputs.operator-dir }}"
             echo ""
             echo "=== Changed files ==="
-            git diff --stat "${{ inputs.operator-dir }}"
+            git status --short -- "${{ inputs.operator-dir }}"
             echo ""
             echo "=== Full diff ==="
             git diff "${{ inputs.operator-dir }}"
