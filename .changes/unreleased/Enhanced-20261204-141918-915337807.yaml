@@ -1,0 +1,6 @@
+kind: Enhanced
+body: The metalk8s operator and storage-operator are scaffolded with Kubebuilder 4.16.0 instead of operator-sdk, which drops the OLM bundle and scorecard files MetalK8s does not ship. The `tools/upgrade-operator-sdk` tool is renamed `tools/upgrade-kubebuilder`
+time: 2026-12-04T14:19:18.915337807Z
+custom:
+    CommentId: "7285075048"
+    Pull: "5279"
