@@ -81,7 +81,7 @@ NGINX_IMAGE_VERSION: str = "1.31.7-alpine"
 NODEJS_IMAGE_VERSION: str = "20.11.1"
 KEEPALIVED_VERSION: str = "2.3.3"
 CERT_MANAGER_VERSION: str = "1.17.1"
-UI_OPERATOR_VERSION: str = "1.1.0"
+UI_OPERATOR_VERSION: str = "1.2.0"
 
 # Current build IDs, to be augmented whenever we rebuild the corresponding
 # image, e.g. because the `Dockerfile` is changed, or one of the dependencies
@@ -293,7 +293,7 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     Image(
         name="ui-operator",
         version=UI_OPERATOR_VERSION,
-        digest="sha256:d889e95cc230a8ade3cea8fe4ec231d5b7f1865d557d521254f9f51e49430288",
+        digest="sha256:f6eb0ffb87f48234d4fdd4e1c43fd9ef4e77e89a5e90cbedf020349358be7b86",
     ),
     Image(
         name="loki",
