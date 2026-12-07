@@ -8,9 +8,9 @@
 #   - <OLD> is no longer scheduled
 #
 # Entries keep their position (and so their cron time); only the version
-# they target changes. Per-branch overrides (`step-name:`) only made sense
-# for the branch they were written for, so they are dropped together with
-# the comment lines right above them.
+# they target changes. Per-branch overrides (`step-name:`) of the old
+# entries are dropped together with the comment lines right above them.
+# The rotation fails on an override of any other entry, to be moved by hand.
 #
 # Nothing is changed if <NEW> is already the current version.
 #
@@ -45,6 +45,12 @@ if [ "$(wc -w <<< "$current")" -ne 1 ] || [ "$(wc -w <<< "$old")" -ne 1 ]; then
     "got current='$current' old='$old'" >&2
   exit 1
 fi
+if [ "$(printf '%s\n' "$old" "$current" | sort -uV | head -n 1)" != "$old" ] ||
+  [ "$old" = "$current" ]; then
+  echo "$CRONS_FILE schedules $old as old version, expected older than" \
+    "the current version $current" >&2
+  exit 1
+fi
 if [ "$current" = "$NEW_SHORT_VERSION" ]; then
   echo "$CRONS_FILE already schedules $NEW_SHORT_VERSION (current) and $old (old)"
   exit 0
@@ -64,21 +70,30 @@ fi
 current_count=$(grep -c "# current=$current\s*$" "$CRONS_FILE")
 old_count=$(grep -c "# old=$old\s*$" "$CRONS_FILE")
 
-# Drop per-branch overrides of the matrix entries and the comments
-# describing them
-awk '
+# Drop the overrides of the old entries and the comments describing them
+if ! awk '
   /^[[:space:]]*include:/ { in_matrix = 1 }
   /^[[:space:]]*steps:/ { in_matrix = 0 }
   /^[[:space:]]*#/ { buf = buf $0 "\n"; next }
+  in_matrix && /^[[:space:]]*- name:/ {
+    name = $0; sub(/^[[:space:]]*- name: */, "", name)
+    old_entry = buf ~ /#[[:space:]]*old=/
+  }
   in_matrix && /^[[:space:]]*step-name:/ {
     sub(/^[[:space:]]*/, "")
+    if (!old_entry) {
+      printf "Cannot rotate the override of %s (%s), move it by hand\n", name, $0 > "/dev/stderr"
+      failed = 1; exit 1
+    }
     printf "Dropping override for %s: %s\n", name, $0 > "/dev/stderr"
     buf = ""; next
   }
-  in_matrix && /^[[:space:]]*- name:/ { name = $0; sub(/^[[:space:]]*- name: */, "", name) }
   { printf "%s", buf; buf = ""; print }
-  END { printf "%s", buf }
-' "$CRONS_FILE" > "$CRONS_FILE.tmp"
+  END { if (!failed) printf "%s", buf }
+' "$CRONS_FILE" > "$CRONS_FILE.tmp"; then
+  rm -f "$CRONS_FILE.tmp"
+  exit 1
+fi
 mv "$CRONS_FILE.tmp" "$CRONS_FILE"
 
 # Escape dots so that e.g. 134.0 does not match 13410
