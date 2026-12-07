@@ -67,8 +67,11 @@ elif [ "$(printf '%s\n' "$current" "$NEW_SHORT_VERSION" | sort -V | tail -n 1)" 
   exit 1
 fi
 
-current_count=$(grep -c "# current=$current\s*$" "$CRONS_FILE")
-old_count=$(grep -c "# old=$old\s*$" "$CRONS_FILE")
+# Escape dots so that e.g. 134.0 does not match 13410
+re() { printf '%s' "${1//./\\.}"; }
+
+current_count=$(grep -c "# current=$(re "$current")\s*$" "$CRONS_FILE")
+old_count=$(grep -c "# old=$(re "$old")\s*$" "$CRONS_FILE")
 
 # Drop the overrides of the old entries and the comments describing them
 if ! awk '
@@ -96,15 +99,13 @@ if ! awk '
 fi
 mv "$CRONS_FILE.tmp" "$CRONS_FILE"
 
-# Escape dots so that e.g. 134.0 does not match 13410
-re() { printf '%s' "${1//./\\.}"; }
 sed -i -E "s/\b$(re "$current")\b/$NEW_SHORT_VERSION/g" "$CRONS_FILE"
 sed -i -E "s/\b$(re "$old")\b/$current/g" "$CRONS_FILE"
 
 # Sanity checks
-if [ "$(grep -c "# current=$NEW_SHORT_VERSION\s*$" "$CRONS_FILE")" -ne "$current_count" ] ||
-  [ "$(grep -c "# old=$current\s*$" "$CRONS_FILE")" -ne "$old_count" ] ||
-  grep -qF "$old" "$CRONS_FILE"; then
+if [ "$(grep -c "# current=$(re "$NEW_SHORT_VERSION")\s*$" "$CRONS_FILE")" -ne "$current_count" ] ||
+  [ "$(grep -c "# old=$(re "$current")\s*$" "$CRONS_FILE")" -ne "$old_count" ] ||
+  grep -qE "\b$(re "$old")\b" "$CRONS_FILE"; then
   echo "Failed to rotate versions in $CRONS_FILE" >&2
   exit 1
 fi

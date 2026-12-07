@@ -88,9 +88,10 @@ jobs:
             echo 'COMMENT<<EOF'
             echo "# Nightlies"
             echo "Nightlies are not scheduled for ${{ env.NEW_BRANCH_NAME }} yet."
-            echo "When it should become the default branch, run the"
-            echo "**Activate Development Branch** workflow on it, and have a"
-            echo "repository admin switch the default branch to it."
+            echo "Once this PR is merged and ${{ env.NEW_BRANCH_NAME }} should become"
+            echo "the default branch, run the **Activate Development Branch**"
+            echo "workflow on it, and have a repository admin switch the default"
+            echo "branch to it."
             echo
             echo "# Mentions of ${{ env.NEW_SHORT_VERSION }} in ${{ env.NEW_BRANCH_NAME }}"
             git grep -rHFn "${{ env.NEW_SHORT_VERSION }}" -- ':!*.svg' | sed -E "s;(.*):([0-9]+):.*;$link\1#L\2;"
