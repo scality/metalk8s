@@ -3,13 +3,56 @@
 
 ## Release 134.0.6
 
+### Enhancements
+
+- Remove the white flash on page load in dark mode
+  (PR[#5175](https://github.com/scality/metalk8s/pull/5175))
+
+- Build the metalk8s-operator and storage operator with Go 1.27.4 through upgrade-operator-sdk
+  (PR[#5261](https://github.com/scality/metalk8s/pull/5261))
+
+- Build metalk8s-alert-logger with Go 1.27.4 and Alertmanager v0.33.0 (matching the cluster) so it no longer trusts the compromised eMudhra/emSign intermediate CAs (CVE-2026-111943) and no longer ships protobuf v1.32.0 (CVE-2024-24786); the image now runs on distroless/static as non-root (UID 65532) instead of Alpine.
+  (PR[#5260](https://github.com/scality/metalk8s/pull/5260))
+
+- The `listKubeResources` WebMCP tool returns each resource as
+  `kubectl get -A -o wide` prints it, which makes its answer much lighter
+  (27 kB instead of 174 kB for 116 pods).
+  (PR[#5257](https://github.com/scality/metalk8s/pull/5257))
+
+- Forward each webmcp tool's Guardian metadata (`_meta`) to the Guardian assistant, and let "Ask Guardian" name the tool to start with
+  (PR[#5263](https://github.com/scality/metalk8s/pull/5263))
+
+- The `describeKubeResource` WebMCP tool can describe any kind
+  `listKubeResources` lists, from its kind and apiVersion. Credentials keep their
+  key names with each value replaced by `hidden`: Secret data, and any field or
+  env variable named like a credential.
+  (PR[#5258](https://github.com/scality/metalk8s/pull/5258))
+
+- The Guardian drawer can be resized and lets the console's background show through
+  (PR[#5242](https://github.com/scality/metalk8s/pull/5242))
+
 ### Bug Fixes
 
-- The bootstrap and restore scripts now fail early, with a clear error, when
-  the Salt minion ID is longer than 52 characters. Such an ID makes the
-  certificate Common Names built from it (`system:node:<ID>`,
-  `salt-master-<ID>`) exceed the 64 characters limit of X.509
-  (Issue[#3431](https://github.com/scality/metalk8s/issues/3431))
+- Disable HTTP directory listing (`autoindex`) on the repositories nginx (port 8080), which exposed the RPM repository tree and was flagged by customer security scans. `/` and `/metalk8s-<version>/` still answer 200 for the pod probes and the Salt readiness check
+  (PR[#5211](https://github.com/scality/metalk8s/pull/5211))
+
+### Additions
+
+- webmcp to get all the alerts
+  (PR[#5247](https://github.com/scality/metalk8s/pull/5247))
+
+- webmcp to get one alert
+  (PR[#5248](https://github.com/scality/metalk8s/pull/5248))
+
+- The `executePrometheusQuery` WebMCP tool runs one PromQL query against the platform's Prometheus.
+  (PR[#5249](https://github.com/scality/metalk8s/pull/5249))
+
+- webmcp to get the prometheus metrics
+  (PR[#5267](https://github.com/scality/metalk8s/pull/5267))
+
+- buttons to ask guardian on alerts
+  (PR[#5268](https://github.com/scality/metalk8s/pull/5268))
+
 
 ## Release 134.0.5
 
