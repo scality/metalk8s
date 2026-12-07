@@ -199,7 +199,8 @@ After scaffolding, the script detects the latest available versions (Kubebuilder
 from GitHub, Go and k8s.io patches from go.dev / module proxy) and compares with
 the pinned values:
 
-- **No pin** in YAML: the detected version is used and auto-pinned in the file.
+- **No pin** in YAML: the detected version is used for this run, the file is
+  not changed.
 - **Pin matches detected**: all good, no action.
 - **Pin is older** than detected: warning printed with the newer version available.
   The pinned value is still used. Update the YAML manually when ready.

@@ -7,7 +7,7 @@ kubebuilder_version: v4.16.0
 copyright_year: 2026
 
 # Optional: pin versions. If absent, the script detects the latest
-# patch from the scaffold's go.mod and auto-pins them here.
+# patch from the scaffold's go.mod and uses it, without writing it here.
 go_toolchain: go1.27.4
 k8s_libs: v0.36.5
 # Optional: pins applied on top of the scaffold, needed when k8s_libs
