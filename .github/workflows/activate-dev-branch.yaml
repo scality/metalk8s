@@ -78,7 +78,10 @@ jobs:
       - name: Rotate versions in cron jobs
         id: crons
         run: |
-          .github/scripts/rotate-nightly-crons.sh
+          rc=0
+          .github/scripts/rotate-nightly-crons.sh 2> "$RUNNER_TEMP/rotate.log" || rc=$?
+          cat "$RUNNER_TEMP/rotate.log" >&2
+          [ "$rc" -eq 0 ]
           if git diff --quiet .github/workflows/crons.yaml; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -88,28 +91,49 @@ jobs:
       - name: Push cron jobs branch
         if: steps.crons.outputs.changed == 'true'
         run: |
-          if git ls-remote --exit-code --heads origin "refs/heads/$CRONS_BRANCH_NAME"; then
-            echo "::error::$CRONS_BRANCH_NAME already exists"
-            exit 1
-          fi
           git config --global user.email ${{ github.actor }}@scality.com
           git config --global user.name ${{ github.actor }}
           git checkout -b "$CRONS_BRANCH_NAME"
           git add .github/workflows/crons.yaml
           git commit -m "ci: schedule nightlies for $NEW_SHORT_VERSION"
-          git push --set-upstream origin "$CRONS_BRANCH_NAME"
+          git push --force --set-upstream origin "$CRONS_BRANCH_NAME"
       # create PR
       - name: Create cron jobs PR
         if: steps.crons.outputs.changed == 'true'
         uses: actions/github-script@v9
         with:
           script: |
+            const fs = require('fs');
+            const { BRANCH_NAME, CRONS_BRANCH_NAME, DEFAULT_BRANCH, NEW_SHORT_VERSION, RUNNER_TEMP } = process.env;
+
+            const open = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              head: `${context.repo.owner}:${CRONS_BRANCH_NAME}`,
+              base: BRANCH_NAME,
+              state: 'open',
+            });
+            if (open.data.length > 0) {
+              core.notice(`${open.data[0].html_url} already open, its branch was updated`);
+              return;
+            }
+
+            let body = `Rotate the versions in \`crons.yaml\` so that ${NEW_SHORT_VERSION} gets nightlies, daily builds and nightly retries.`;
+            const log = fs.readFileSync(`${RUNNER_TEMP}/rotate.log`, 'utf8').trim();
+            if (log) {
+              body += `\n\n\`\`\`\n${log}\n\`\`\``;
+            }
+            if (DEFAULT_BRANCH !== BRANCH_NAME) {
+              body += `\n\nNightlies only run for ${NEW_SHORT_VERSION} once a repository admin switches the default branch from ${DEFAULT_BRANCH} to ${BRANCH_NAME}.`;
+            }
+
             const pr = await github.rest.pulls.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              head: process.env.CRONS_BRANCH_NAME,
-              base: process.env.BRANCH_NAME,
-              title: `Schedule nightlies for ${process.env.NEW_SHORT_VERSION}`,
+              head: CRONS_BRANCH_NAME,
+              base: BRANCH_NAME,
+              title: `Schedule nightlies for ${NEW_SHORT_VERSION}`,
+              body,
             });
 
             await github.rest.issues.createComment({
