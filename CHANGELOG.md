@@ -1,6 +1,161 @@
 # CHANGELOG
 
 
+## Release 136.0.0-alpha.5
+
+### Enhancements
+
+- Ship boot cache images on the ISO, each carrying an archive of the container images
+  a node of that role needs to boot: `metalk8s-boot-cache-worker` (`pause`, `nginx`,
+  `kube-proxy`, `alpine`, Calico and `file-reflector`), for every node,
+  `metalk8s-boot-cache-control-plane` (`kube-apiserver`, `kube-controller-manager`,
+  `kube-scheduler` and CoreDNS) and
+  `metalk8s-boot-cache-etcd` (etcd). A node gets the worker one plus those of its
+  roles, so no image is carried twice. The worker one carries `pause`, which containerd
+  pins as its sandbox image:
+  without it the kubelet starts no Pod at all, not even a static one. A node can
+  restore them into containerd without reaching the registry, which breaks the
+  circular dependency between a node and the registry running on the cluster it
+  belongs to. Each archive is named after the image the kubelet asks for, so it is
+  imported as is, with no re-tagging. Each image is available as layers, for the
+  registry, and as an archive, for a node with no registry yet.
+  (PR[#5068](https://github.com/scality/metalk8s/pull/5068))
+
+- Bump Kubernetes version to 1.36.5 (https://github.com/kubernetes/kubernetes/releases/tag/v1.36.5)
+  (PR[#5146](https://github.com/scality/metalk8s/pull/5146))
+
+- Bump k8s Go libraries of `metalk8s-operator` and `storage-operator` to 0.36.5 (Go 1.26, `controller-runtime` 0.24.1)
+  (PR[#5154](https://github.com/scality/metalk8s/pull/5154))
+
+- Bump loki chart to [7.3.0](https://github.com/grafana/helm-charts/releases/tag/helm-loki-7.3.0) and Loki to v3.6.11
+  (PR[#5163](https://github.com/scality/metalk8s/pull/5163))
+
+- Bump fluent-bit chart to [0.58.3](https://github.com/fluent/helm-charts/releases/tag/fluent-bit-0.58.3)
+  and Fluent Bit image to [v5.1.5](https://github.com/fluent/fluent-bit/releases/tag/v5.1.5).
+  The previous images still trusted the root CAs of the compromised
+  eMudhra/emSign intermediate CAs (CVE-2026-111943) for the TLS outputs
+  that do not set `tls.ca_file`
+  (PR[#5215](https://github.com/scality/metalk8s/pull/5215))
+
+- Bump Dex chart to [0.26.0](https://github.com/dexidp/helm-charts/releases/tag/dex-0.26.0) and Dex to [v2.46.0](https://github.com/dexidp/dex/releases/tag/v2.46.0)
+  (PR[#5161](https://github.com/scality/metalk8s/pull/5161))
+
+- Bump nginx image to [1.31.7-alpine](https://github.com/nginx/nginx/releases/tag/release-1.31.7)
+  (PR[#5158](https://github.com/scality/metalk8s/pull/5158))
+
+- Bump kube-prometheus-stack chart version to [92.10.0](https://github.com/prometheus-community/helm-charts/releases/tag/kube-prometheus-stack-92.10.0)
+  The following images have also been bumped accordingly:
+  - alertmanager to [v0.34.1](https://github.com/prometheus/alertmanager/releases/tag/v0.34.1)
+  - grafana to [13.2.4](https://github.com/grafana/grafana/releases/tag/v13.2.4)
+  - k8s-sidecar to [2.14.1](https://github.com/kiwigrid/k8s-sidecar/releases/tag/2.14.1)
+  - kube-state-metrics to [v2.20.0](https://github.com/kubernetes/kube-state-metrics/releases/tag/v2.20.0)
+  - node-exporter to [v1.12.1](https://github.com/prometheus/node_exporter/releases/tag/v1.12.1)
+  - prometheus to [v3.15.0](https://github.com/prometheus/prometheus/releases/tag/v3.15.0)
+  - prometheus-config-reloader to [v0.94.1](https://github.com/prometheus-operator/prometheus-operator/releases/tag/v0.94.1)
+  - prometheus-operator to [v0.94.1](https://github.com/prometheus-operator/prometheus-operator/releases/tag/v0.94.1)
+  - thanos to [v0.42.4](https://github.com/thanos-io/thanos/releases/tag/v0.42.4)
+  (PR[#5174](https://github.com/scality/metalk8s/pull/5174))
+
+- Bump Calico to [3.33.0](https://github.com/projectcalico/calico/releases/tag/v3.33.0). The calico-cni and calico-kube-controllers images are replaced by calico and calico-third-party-cni-plugins.
+  (PR[#5165](https://github.com/scality/metalk8s/pull/5165))
+
+- An upgrade now caches the images of the target version on every node before it upgrades anything, and Salt no longer runs an image cache command during an upgrade.
+  (PR[#5194](https://github.com/scality/metalk8s/pull/5194))
+
+- An upgrade now deletes the image cache of the other versions, along with the archives a 134 bootstrap left on the bootstrap node.
+  (PR[#5198](https://github.com/scality/metalk8s/pull/5198))
+
+- The nightly of a development branch tests upgrades and downgrades from the previous major again when majors are not contiguous. It used to look only for `MAJOR - 1`, so `development/136.0` found no 135 release or branch and skipped every lifecycle test. It now reads the previous major declared in the Salt defaults (`metalk8s.previous_major_version`), and tests from its latest release and its `development/*` branch.
+  (PR[#5206](https://github.com/scality/metalk8s/pull/5206))
+
+- Prometheus now scrapes the metrics of the `metalk8s-registry-operator`. Its
+  ServiceMonitor is applied once prometheus-operator has installed the
+  ServiceMonitor CRD, so the bootstrap does not depend on it.
+  Bump metalk8s-registry-operator to [v0.0.1-alpha.7](https://github.com/scality/metalk8s-registry-operator/releases/tag/v0.0.1-alpha.7),
+  static-oci-registry to [v0.1.0-beta.5](https://github.com/scality/static-oci-registry/releases/tag/v0.1.0-beta.5)
+  and file-reflector to [v0.3.0](https://github.com/scality/file-reflector/releases/tag/v0.3.0)
+  (PR[#5225](https://github.com/scality/metalk8s/pull/5225))
+
+- At boot, the kubelet now waits for the image cache to be imported into
+  containerd before it starts, so a node with no registry finds the images of its
+  static Pods instead of failing to pull them. The kubelet still starts if the
+  import fails, and waits at most 5 minutes for it (`image_cache.preload_timeout`).
+  Restarting the kubelet never waits for an import.
+  (PR[#5228](https://github.com/scality/metalk8s/pull/5228))
+
+- Replace `charts/render.py` with `buildchain/render`, a single tool that renders both the Helm charts (`render helm`) and the kustomize addons (`render kustomize`) into SLS files.
+  (PR[#5244](https://github.com/scality/metalk8s/pull/5244))
+
+- Build metalk8s-alert-logger against Alertmanager [v0.35.0](https://github.com/prometheus/alertmanager/releases/tag/v0.35.0), matching the Alertmanager now deployed with the kube-prometheus-stack chart
+  (PR[#5274](https://github.com/scality/metalk8s/pull/5274))
+
+- Bump kube-prometheus-stack chart version to [93.9.0](https://github.com/prometheus-community/helm-charts/releases/tag/kube-prometheus-stack-93.9.0)
+  The following images have also been bumped accordingly:
+  - alertmanager to [v0.35.0](https://github.com/prometheus/alertmanager/releases/tag/v0.35.0)
+  - grafana to [13.3.1](https://github.com/grafana/grafana/releases/tag/v13.3.1) (distroless image)
+  - k8s-sidecar to [2.14.3](https://github.com/kiwigrid/k8s-sidecar/releases/tag/2.14.3)
+  - kube-state-metrics to [v2.20.0](https://github.com/kubernetes/kube-state-metrics/releases/tag/v2.20.0)
+  - node-exporter to [v1.13.1](https://github.com/prometheus/node_exporter/releases/tag/v1.13.1)
+  - prometheus to [v3.16.0](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)
+  - prometheus-config-reloader to [v0.95.2](https://github.com/prometheus-operator/prometheus-operator/releases/tag/v0.95.2)
+  - prometheus-operator to [v0.95.2](https://github.com/prometheus-operator/prometheus-operator/releases/tag/v0.95.2)
+  - thanos to [v0.42.5](https://github.com/thanos-io/thanos/releases/tag/v0.42.5)
+  
+  The previous Alertmanager, Prometheus and Grafana images were built with a Go that still trusted the compromised eMudhra/emSign intermediate CAs (CVE-2026-111943).
+  (PR[#5274](https://github.com/scality/metalk8s/pull/5274))
+
+- The Platform pages now report their full route pattern, such as `/nodes/:name/overview`, to the UI page-view telemetry instead of only the shell-level pattern.
+  (PR[#5278](https://github.com/scality/metalk8s/pull/5278))
+
+- Bump UI Operator to [1.2.0](https://github.com/scality/ui-operator/releases/tag/1.2.0), which lets the ScalityUI CR set the shell-ui telemetry logs endpoint (`spec.uiConfig.telemetryLogsUrl`)
+  (PR[#5303](https://github.com/scality/metalk8s/pull/5303))
+
+### Bug Fixes
+
+- Upgrading from 134 to 136 is no longer refused by the pre-checks with "Unable to upgrade from more than 1 major version". The checks assumed the previous major was always the current one minus one, which no longer holds since 136.0 follows 134.0. The major a version follows is now declared in its Salt defaults.
+  (PR[#5207](https://github.com/scality/metalk8s/pull/5207))
+
+- With a proxy configured, containerd no longer sends its pulls from the MetalK8s
+  repositories to that proxy. The control plane and workload plane CIDRs reached
+  its `NO_PROXY` as lists, such as `['10.0.0.0/24']`, which match no address, so
+  nodes could only pull through a proxy able to reach the repositories back.
+  (PR[#5221](https://github.com/scality/metalk8s/pull/5221))
+
+- Alert count badges on the Platform dashboard and the Alerts page keep their spacing from the label next to them. The UI now uses @scality/core-ui 0.235.0, which no longer adds a margin around badges.
+  (PR[#5241](https://github.com/scality/metalk8s/pull/5241))
+
+- Opening or closing the Guardian drawer from the navbar no longer takes two clicks when the focus is inside Guardian
+  (PR[#5285](https://github.com/scality/metalk8s/pull/5285))
+
+### Additions
+
+- The bootstrap node now fills its image cache from the boot cache images shipped on the ISO, before the kubelet starts. The archives they carry are extracted under `/var/lib/image-cache` and imported into containerd right away, so the first node can bring up its static pods with no registry to pull from. It gets the worker, control plane and etcd variants.
+  (PR[#5122](https://github.com/scality/metalk8s/pull/5122))
+
+- A node joining the cluster now fills its image cache before its kubelet starts. It pulls the worker boot cache image from the cluster registry into `/var/lib/image-cache` and imports it into containerd, so it can start its Pods again even if the registry goes away later. Both the bootstrap and the join paths use the `imagecachectl` command, and name each cache after its ImageCache resource, such as `worker-134-0-0`.
+  (PR[#5169](https://github.com/scality/metalk8s/pull/5169))
+
+- Ship the image cache agent in the ISO and deploy it on every node at bootstrap
+  (PR[#5160](https://github.com/scality/metalk8s/pull/5160))
+
+- The bootstrap now creates one `ImageCache` resource per boot cache variant of the installed version: `worker` on every node, `control-plane` and `etcd` on the nodes holding that role. The image cache agent adopts the directories filled from the ISO with no pull, and fills the control plane and etcd variants of a node that joins later.
+  (PR[#5171](https://github.com/scality/metalk8s/pull/5171))
+
+- When the shell configuration sets `telemetryLogsUrl`, the UI reports each page view to that OTLP/HTTP logs endpoint as an OpenTelemetry log record. A record names only the route pattern of the page, such as `/data/*`, never its full URL, query string or anything about the user.
+  (PR[#5191](https://github.com/scality/metalk8s/pull/5191))
+
+- Deploy [metalk8s-registry-operator](https://github.com/scality/metalk8s-registry-operator)
+  v0.0.1-alpha.6 as a core addon. It runs a container registry on the nodes with
+  the new `registry` role (the bootstrap node by default), using
+  [static-oci-registry](https://github.com/scality/static-oci-registry) v0.1.0-beta.4
+  and [metalk8s-registry-node-agent](https://github.com/scality/metalk8s-registry-node-agent)
+  v0.0.1-alpha.14
+  (PR[#5183](https://github.com/scality/metalk8s/pull/5183))
+
+- A missing bond port is now alerted on (`NodeBondingPortMissing`), and the bonding alerts now count toward the network and node health alerts.
+  (PR[#5294](https://github.com/scality/metalk8s/pull/5294))
+
+
 ## Release 134.0.6
 
 ### Enhancements
