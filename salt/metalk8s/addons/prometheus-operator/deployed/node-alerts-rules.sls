@@ -11,6 +11,7 @@
     )
 %}
 {%- set rules = prometheus.get('spec', {}).get('rules', {}) %}
+{%- set ignored_bonds = rules.node_exporter.node_bonding_port_missing.warning.get('ignored_bonds', '^$') %}
 
 {%- raw %}
 apiVersion: monitoring.coreos.com/v1
@@ -185,6 +186,20 @@ spec:
         runbook_url: https://github.com/kubernetes-monitoring/kubernetes-mixin/tree/master/runbook.md#alert-name-nodehighnumberconntrackentriesused
         summary: Number of conntrack are getting close to the limit
       expr: (node_nf_conntrack_entries / node_nf_conntrack_entries_limit) > {% endraw %}{{ rules.node_exporter.node_high_number_conntrack_entries_used.warning.threshold }}{% raw %}
+      labels:
+        severity: warning
+    - alert: NodeBondingPortMissing
+      annotations:
+        description: Bond {{ $labels.master }} on {{ $labels.instance }} has fewer
+          enslaved ports than the same bond on other nodes, probably because a
+          configured port is missing (e.g. no carrier when the bond was activated).
+        summary: Bond {{ $labels.master }} on {{ $labels.instance }} has fewer
+          enslaved ports than on other nodes.
+      expr: |-
+        node_bonding_slaves{job="node-exporter",master!~{% endraw %}{{ ignored_bonds | tojson }}{% raw %}}
+          < on (master) group_left ()
+        max by (master) (node_bonding_slaves{job="node-exporter",master!~{% endraw %}{{ ignored_bonds | tojson }}{% raw %}})
+      for: {% endraw %}{{ rules.node_exporter.node_bonding_port_missing.warning.duration }}{% raw %}
       labels:
         severity: warning
     - alert: NodeClockSkewDetected
