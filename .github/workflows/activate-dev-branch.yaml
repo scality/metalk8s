@@ -1,0 +1,160 @@
+name: "Activate Development Branch"
+run-name: "Schedule nightlies for ${{ github.ref_name }}"
+
+# Run on a development branch created by the "Create Development Branch"
+# workflow (once its init PR is merged) when it should become the default
+# branch. It opens a PR rotating the versions in crons.yaml, so that this
+# branch and the previous default branch get nightlies, daily builds and
+# nightly retries.
+#
+# GitHub only runs `schedule:` triggers from the default branch, so a
+# repository admin also has to switch the default branch to this branch
+# in the repository settings, before or after running this workflow and
+# before or after the crons.yaml PR is merged: until then this branch holds
+# the same crons.yaml as the previous default branch, so the schedule does
+# not change.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  activate-branch:
+    runs-on: ubuntu-24.04
+    # The push uses the app token, GITHUB_TOKEN only creates the PR and
+    # its /approve comment
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      BRANCH_NAME: ${{ github.ref_name }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      # validate branch
+      - name: Validate running branch
+        run: |
+          # we want to stop if this is not running on development branch
+          if [[ ! "$BRANCH_NAME" =~ ^development/[0-9.]+$ ]]; then
+            echo "::error::$BRANCH_NAME is not a development branch"
+            exit 1
+          fi
+      # create app token
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          app-id: ${{ vars.ACTIONS_APP_ID }}
+          private-key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
+      # checkout
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+      # retrieve versions
+      - name: Retrieve versions
+        run: |
+          source VERSION
+          NEW_SHORT_VERSION="$VERSION_MAJOR.$VERSION_MINOR"
+          if [[ "$BRANCH_NAME" != "development/$NEW_SHORT_VERSION" ]]; then
+            echo "::error::VERSION ($NEW_SHORT_VERSION) does not match" \
+              "$BRANCH_NAME, is its init PR merged?"
+            exit 1
+          fi
+
+          # If the default branch was already switched to this branch, the
+          # previous version is taken from crons.yaml by the rotation script
+          PREVIOUS_SHORT_VERSION=
+          if [[ "$DEFAULT_BRANCH" != "$BRANCH_NAME" ]]; then
+            if [[ ! "$DEFAULT_BRANCH" =~ ^development/([0-9.]+)$ ]]; then
+              echo "::error::Default branch $DEFAULT_BRANCH is not a development branch"
+              exit 1
+            fi
+            PREVIOUS_SHORT_VERSION=${BASH_REMATCH[1]}
+            latest=$(printf '%s\n' "$PREVIOUS_SHORT_VERSION" "$NEW_SHORT_VERSION" | sort -V | tail -n 1)
+            if [[ "$latest" != "$NEW_SHORT_VERSION" ]]; then
+              echo "::error::$BRANCH_NAME is older than the default branch $DEFAULT_BRANCH"
+              exit 1
+            fi
+          fi
+
+          {
+            echo "NEW_SHORT_VERSION=$NEW_SHORT_VERSION"
+            echo "PREVIOUS_SHORT_VERSION=$PREVIOUS_SHORT_VERSION"
+            echo "CRONS_BRANCH_NAME=feature/schedule-nightlies-$NEW_SHORT_VERSION"
+          } >> "$GITHUB_ENV"
+      # edit cron jobs
+      - name: Rotate versions in cron jobs
+        id: crons
+        run: |
+          rc=0
+          .github/scripts/rotate-nightly-crons.sh 2> "$RUNNER_TEMP/rotate.log" || rc=$?
+          cat "$RUNNER_TEMP/rotate.log" >&2
+          [ "$rc" -eq 0 ]
+          if git diff --quiet .github/workflows/crons.yaml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      # push
+      - name: Push cron jobs branch
+        if: steps.crons.outputs.changed == 'true'
+        run: |
+          git config --global user.email "$GITHUB_ACTOR@scality.com"
+          git config --global user.name "$GITHUB_ACTOR"
+          git checkout -b "$CRONS_BRANCH_NAME"
+          git add .github/workflows/crons.yaml
+          git commit -m "ci: schedule nightlies for $NEW_SHORT_VERSION"
+          git push --force --set-upstream origin "$CRONS_BRANCH_NAME"
+      # create PR
+      - name: Create cron jobs PR
+        if: steps.crons.outputs.changed == 'true'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const { BRANCH_NAME, CRONS_BRANCH_NAME, DEFAULT_BRANCH, NEW_SHORT_VERSION, RUNNER_TEMP } = process.env;
+
+            const open = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              head: `${context.repo.owner}:${CRONS_BRANCH_NAME}`,
+              base: BRANCH_NAME,
+              state: 'open',
+            });
+            if (open.data.length > 0) {
+              core.notice(`${open.data[0].html_url} already open, its branch was updated`);
+              return;
+            }
+
+            let body = `Rotate the versions in \`crons.yaml\` so that ${NEW_SHORT_VERSION} gets nightlies, daily builds and nightly retries.`;
+            const log = fs.readFileSync(`${RUNNER_TEMP}/rotate.log`, 'utf8').trim();
+            if (log) {
+              body += `\n\n\`\`\`\n${log}\n\`\`\``;
+            }
+            if (DEFAULT_BRANCH !== BRANCH_NAME) {
+              body += `\n\nNightlies only run for ${NEW_SHORT_VERSION} once a repository admin switches the default branch from ${DEFAULT_BRANCH} to ${BRANCH_NAME}.`;
+            }
+
+            const pr = await github.rest.pulls.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              head: CRONS_BRANCH_NAME,
+              base: BRANCH_NAME,
+              title: `Schedule nightlies for ${NEW_SHORT_VERSION}`,
+              body,
+            });
+
+            await github.rest.issues.createComment({
+              issue_number: pr.data.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `/approve`
+            });
+      # remind to switch the default branch
+      - name: Remind to switch the default branch
+        if: env.DEFAULT_BRANCH != env.BRANCH_NAME
+        run: |
+          msg="Nightlies only run for $NEW_SHORT_VERSION once a repository admin"
+          msg+=" switches the default branch from $DEFAULT_BRANCH to $BRANCH_NAME"
+          msg+=" in the repository settings"
+          echo "::notice::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
