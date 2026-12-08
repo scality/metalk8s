@@ -1257,7 +1257,7 @@ check_object_ready:
     raises: True
     result: "The CustomResourceDefinition is not yet Established"
 
-  # SolutionArchive served
+  # SolutionArchive replicated
   - obj:
       apiVersion: metalk8s.scality.com/v1alpha1
       kind: SolutionArchive
@@ -1265,11 +1265,10 @@ check_object_ready:
         name: metalk8s-1.2.3
         generation: 1
       status:
-        served: true
-        servedReplicas: 1
+        replicated: true
     result: True
 
-  # SolutionArchive not yet served, or with no status yet
+  # SolutionArchive not yet replicated, or with no status yet
   - obj:
       apiVersion: metalk8s.scality.com/v1alpha1
       kind: SolutionArchive
@@ -1277,9 +1276,9 @@ check_object_ready:
         name: metalk8s-1.2.3
         generation: 1
       status:
-        served: false
+        replicated: false
     raises: True
-    result: "The SolutionArchive is not yet served"
+    result: "The SolutionArchive is not yet replicated"
   - obj:
       apiVersion: metalk8s.scality.com/v1alpha1
       kind: SolutionArchive
@@ -1287,7 +1286,7 @@ check_object_ready:
         name: metalk8s-1.2.3
         generation: 1
     raises: True
-    result: "The SolutionArchive is not yet served"
+    result: "The SolutionArchive is not yet replicated"
 
   # Object with ObservedGeneration no match
   - obj:

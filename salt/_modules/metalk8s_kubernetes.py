@@ -568,8 +568,8 @@ def _check_object_ready(obj):
                 "The CustomResourceDefinition is not yet Established"
             )
     elif obj["kind"] == "SolutionArchive":
-        if not (obj.get("status") or {}).get("served"):
-            raise CommandExecutionError("The SolutionArchive is not yet served")
+        if not (obj.get("status") or {}).get("replicated"):
+            raise CommandExecutionError("The SolutionArchive is not yet replicated")
     else:
         try:
             condition = next(
