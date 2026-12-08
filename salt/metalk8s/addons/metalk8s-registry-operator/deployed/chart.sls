@@ -276,6 +276,20 @@ spec:
                     required:
                     - name
                     type: object
+                  garbageCollector:
+                    description: GarbageCollector is the specification of the registry
+                      node agent garbage collector.
+                    properties:
+                      disable:
+                        default: false
+                        description: |-
+                          Disable stops the garbage collector, for example to store an ISO file
+                          before its NodeSolutionArchive exists. A change restarts all agent pods.
+                          When enabled again, it removes the ISO files with no NodeSolutionArchive.
+                        type: boolean
+                    required:
+                    - disable
+                    type: object
                   image:
                     description: Image is the specification of the registry node agent
                       image.
@@ -1574,7 +1588,7 @@ spec:
         - --webhook-port=9443
         command:
         - /manager
-        image: ghcr.io/scality/metalk8s-registry-operator:v0.0.1-alpha.7
+        image: ghcr.io/scality/metalk8s-registry-operator:v0.0.1-alpha.8
         livenessProbe:
           httpGet:
             path: /healthz
