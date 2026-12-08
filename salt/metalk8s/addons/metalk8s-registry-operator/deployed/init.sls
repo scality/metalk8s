@@ -103,7 +103,7 @@ Wait for the Registry to be Ready:
 
 # The Registry is Ready once every node holds its containerd mirror
 # configuration: whatever is not in a boot cache can now come from it.
-Wait for the MetalK8s archive to be served:
+Wait for the MetalK8s archive to be replicated:
   test.configurable_test_state:
     - changes: False
     - result: __slot__:salt:metalk8s_kubernetes.check_object_ready(
@@ -115,3 +115,21 @@ Wait for the MetalK8s archive to be served:
     - require:
       - sls: metalk8s.addons.metalk8s-registry-operator.deployed.archive
       - test: Wait for the Registry to be Ready
+
+# On a fresh cluster, registry.sls disables GC until the SolutionArchive is served,
+# so we need to re-enable it once the archive is served.
+Enable GC on the Registry:
+  metalk8s_kubernetes.object_updated:
+    - name: main
+    - kind: Registry
+    - apiVersion: metalk8s.scality.com/v1alpha1
+    # Keep in sync with registry.sls
+    - patch:
+        spec:
+          agent:
+            garbageCollector:
+              disable: false
+    - content_type: application/merge-patch+json
+    - require:
+      - test: Wait for the MetalK8s archive to be replicated
+      - sls: metalk8s.addons.metalk8s-registry-operator.deployed.registry
