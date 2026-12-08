@@ -10,6 +10,24 @@
         name='servicemonitors.monitoring.coreos.com',
     ) %}
 
+{#- The API server does not know the SolutionArchive kind before chart.sls
+    deploys its CRD. On a fresh cluster, this is after this state is rendered. #}
+{%- set solutionarchive_crd_established = salt.metalk8s_kubernetes.is_object_ready(
+        kind='CustomResourceDefinition',
+        apiVersion='apiextensions.k8s.io/v1',
+        name='solutionarchives.metalk8s.scality.com',
+    ) %}
+{%- set version = saltenv | replace("metalk8s-", "", 1) %}
+{%- set solutionarchive = {} %}
+{%- if solutionarchive_crd_established %}
+  {%- set solutionarchive = salt.metalk8s_kubernetes.get_object(
+          kind='SolutionArchive',
+          apiVersion='metalk8s.scality.com/v1alpha1',
+          name='metalk8s-' ~ version,
+      ) or {} %}
+{%- endif %}
+{%- set solutionarchive_replicated = (solutionarchive.get('status') or {}).get('replicated', False) %}
+
 apiVersion: metalk8s.scality.com/v1alpha1
 kind: Registry
 metadata:
@@ -42,6 +60,8 @@ spec:
     certificateIssuerRef:
       name: metalk8s-registry-ca
       kind: ClusterIssuer
+    garbageCollector:
+      disable: {{ 'false' if solutionarchive_replicated else 'true' }}
     authentication:
       mtls:
         caSecretRef:

@@ -512,7 +512,8 @@ def check_object_ready(*args, **kwargs):
     A CustomResourceDefinition has no Ready condition, it is considered Ready
     once Established, that is once the API server serves its resources.
 
-    A SolutionArchive is considered Ready once the registry serves it.
+    A SolutionArchive is considered Ready once it is replicated, that is once
+    every registry node serves it.
 
     CLI Examples:
 
@@ -568,8 +569,8 @@ def _check_object_ready(obj):
                 "The CustomResourceDefinition is not yet Established"
             )
     elif obj["kind"] == "SolutionArchive":
-        if not (obj.get("status") or {}).get("served"):
-            raise CommandExecutionError("The SolutionArchive is not yet served")
+        if not (obj.get("status") or {}).get("replicated"):
+            raise CommandExecutionError("The SolutionArchive is not yet replicated")
     else:
         try:
             condition = next(
