@@ -76,7 +76,7 @@ jobs:
         uses: actions/checkout@v7
       - name: "Smart trigger for ${{ matrix.name }}"
         if: github.event.schedule == matrix.cron && matrix.type != 'retry'
-        uses: scality/actions/actions-nightly-trigger@1.17.0
+        uses: scality/actions/actions-nightly-trigger@1.20.0
         with:
           branch: ${{ matrix.branch }}
           workflow: ${{ matrix.workflow }}
@@ -84,7 +84,7 @@ jobs:
       - name: "Retry workflow for ${{ matrix.name }}"
         id: retry
         if: github.event.schedule == matrix.cron && matrix.type == 'retry'
-        uses: scality/actions/action-retry-workflow@1.17.0
+        uses: scality/actions/action-retry-workflow@1.20.0
         with:
           branch: ${{ matrix.branch }}
           workflow: ${{ matrix.workflow }}
