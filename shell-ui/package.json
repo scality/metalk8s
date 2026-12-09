@@ -55,6 +55,7 @@
     "@opentelemetry/sdk-logs": "0.223.0",
     "@scality/core-ui": "0.235.0",
     "@scality/module-federation": "1.6.1",
+    "@tanstack/react-query": "^5.108.7",
     "downshift": "^8.0.0",
     "history": "^5.3.0",
     "jest-environment-jsdom": "^29.7.0",
