@@ -733,6 +733,14 @@ def _apply_patches(cfg: dict[str, Any]) -> None:
             log_info(f"  {patch_file.name} applied")
 
 
+def _sub_pin(pattern: str, repl: str, text: str, name: str, flags: int = 0) -> str:
+    """Apply a pin, and fail when the scaffold no longer has its anchor."""
+    text, count = re.subn(pattern, repl, text, flags=flags)
+    if count == 0:
+        die(f"Cannot pin {name}: {pattern!r} not found in the scaffold")
+    return text
+
+
 def _substitute_placeholders(cfg: dict[str, Any]) -> None:
     op_dir: Path = cfg["operator_dir"]
 
@@ -743,10 +751,11 @@ def _substitute_placeholders(cfg: dict[str, Any]) -> None:
             text = text.replace("__GOTOOLCHAIN__", cfg["go_toolchain"])
         for key, var in _MAKEFILE_TOOL_PINS.items():
             if cfg.get(key):
-                text = re.sub(
+                text = _sub_pin(
                     rf"^{var} \?= .*$",
                     f"{var} ?= {cfg[key]}",
                     text,
+                    key,
                     flags=re.MULTILINE,
                 )
         makefile.write_text(text, encoding=_ENCODING)
@@ -755,17 +764,19 @@ def _substitute_placeholders(cfg: dict[str, Any]) -> None:
     if custom_gcl.exists():
         text = custom_gcl.read_text(encoding=_ENCODING)
         if cfg.get("golangci_lint"):
-            text = re.sub(
+            text = _sub_pin(
                 r"^version: .*$",
                 f"version: {cfg['golangci_lint']}",
                 text,
+                "golangci_lint",
                 flags=re.MULTILINE,
             )
         if cfg.get("logtools"):
-            text = re.sub(
+            text = _sub_pin(
                 r'(module: "sigs\.k8s\.io/logtools"\n(?:\s+\S.*\n)*?\s+version: )\S+',
                 rf"\g<1>{cfg['logtools']}",
                 text,
+                "logtools",
             )
         custom_gcl.write_text(text, encoding=_ENCODING)
 
@@ -774,10 +785,11 @@ def _substitute_placeholders(cfg: dict[str, Any]) -> None:
     m_go = re.match(r"go(\d+\.\d+)", cfg.get("go_toolchain", ""))
     if dockerfile.exists() and m_go:
         text = dockerfile.read_text(encoding=_ENCODING)
-        text = re.sub(
+        text = _sub_pin(
             r"^ARG BASE_IMAGE=golang:\S+$",
             f"ARG BASE_IMAGE=golang:{m_go.group(1)}",
             text,
+            "golang image",
             flags=re.MULTILINE,
         )
         dockerfile.write_text(text, encoding=_ENCODING)
