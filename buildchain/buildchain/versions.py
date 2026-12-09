@@ -81,7 +81,7 @@ NGINX_IMAGE_VERSION: str = "1.31.7-alpine"
 NODEJS_IMAGE_VERSION: str = "20.11.1"
 KEEPALIVED_VERSION: str = "2.3.3"
 CERT_MANAGER_VERSION: str = "1.17.1"
-UI_OPERATOR_VERSION: str = "1.1.0"
+UI_OPERATOR_VERSION: str = "1.2.0"
 
 # Current build IDs, to be augmented whenever we rebuild the corresponding
 # image, e.g. because the `Dockerfile` is changed, or one of the dependencies
@@ -106,8 +106,8 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="alertmanager",
-        version="v0.34.1",
-        digest="sha256:e9733bafb1bdef9b00e25a21f8f99dc26a22224bf16641ad754d1649f4c3357a",
+        version="v0.35.0",
+        digest="sha256:5f6e66c01bd610aef6dd671642a52eee775fd3a89bd8788ebada33efaf373d10",
     ),
     Image(
         name="calico",
@@ -141,13 +141,13 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="grafana",
-        version="13.2.4-distroless",
-        digest="sha256:ae3d3add290adbe6a88412229f5d76fd7bb82743050881698642d3d62f277e35",
+        version="13.3.1-distroless",
+        digest="sha256:54e297ac67e2b72572f926892f4e06074dc4f79f2a56ed9a9ca9a88a46f28733",
     ),
     Image(
         name="k8s-sidecar",
-        version="2.14.1",
-        digest="sha256:092dbe0c335fba9af414a27630ca68f34df6185784fa847d9954187e69dbfdd7",
+        version="2.14.3",
+        digest="sha256:52d311dcedd587421a236c4d6c621f05614c40a51386e955e0699dca97ec0880",
     ),
     Image(
         name="kube-apiserver",
@@ -186,8 +186,8 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="node-exporter",
-        version="v1.12.1-distroless",
-        digest="sha256:8c9bac11973b94b59be88d6e11fee4429aa743c8846cdc75d65b18db33f6a106",
+        version="v1.13.1-distroless",
+        digest="sha256:dbc46b5381ae47c5634a6ad16d7b4862191979b0ba4f4cfbdee85e5aa2fcd1e3",
     ),
     Image(
         name="node-problem-detector",
@@ -206,8 +206,8 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="prometheus",
-        version="v3.15.0-distroless",
-        digest="sha256:b2a413d5a03ea6a76782a508d1c7947440bba3b973931a25676e278431891b01",
+        version="v3.16.0-distroless",
+        digest="sha256:9764044e09eb2c9e1abdb12d0f0188d4efb7384b0262d3c080f0fc59045c89ba",
     ),
     Image(
         name="prometheus-adapter",
@@ -216,18 +216,18 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="prometheus-config-reloader",
-        version="v0.94.1",
-        digest="sha256:06b52bd4dbe3ed6dd5905aadaf8b9987d9da4c31d37bb86deaadae68cee2d26b",
+        version="v0.95.2",
+        digest="sha256:cc74ddedad4ab1c49446971f6d51302ad4303d8660a2018af925c7f62c114304",
     ),
     Image(
         name="prometheus-operator",
-        version="v0.94.1",
-        digest="sha256:7c88d4e7bae63bd8d0f8da986054337c23b4472fa8d3c6817f5bc4b8407a2d6a",
+        version="v0.95.2",
+        digest="sha256:7986c2afa118c9dea07d01c5e1a29555824582e92f6ee8607591d1a7178acf29",
     ),
     Image(
         name="thanos",
-        version="v0.42.4",
-        digest="sha256:b567818fe608067eb0f1d7c2c4fe361e7ad83c8a256234c97685f1d0bf670cc8",
+        version="v0.42.5",
+        digest="sha256:0a546b98a8dd47735456ab389983675ee363d68127e334937a9fceeea10da5e7",
     ),
     # Local images
     Image(
@@ -293,7 +293,7 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     Image(
         name="ui-operator",
         version=UI_OPERATOR_VERSION,
-        digest="sha256:d889e95cc230a8ade3cea8fe4ec231d5b7f1865d557d521254f9f51e49430288",
+        digest="sha256:f6eb0ffb87f48234d4fdd4e1c43fd9ef4e77e89a5e90cbedf020349358be7b86",
     ),
     Image(
         name="loki",

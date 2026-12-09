@@ -40,7 +40,7 @@ jobs:
             workflow: "build.yaml"
 
           # Nightly jobs
-          # these helper comments are needed by the dev branch workflow
+          # these helper comments are needed by the activate dev branch workflow
           # please do not edit them unless you're changing the version as well
           # current=136.0
           - name: "Nightly for MetalK8s 136.0"

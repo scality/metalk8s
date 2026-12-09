@@ -43,7 +43,7 @@ minio:
 image:
   registry: ""
   repository: '__image__(thanos)'
-  tag: v0.42.4
+  tag: v0.42.5
   pullPolicy: IfNotPresent
 
 volumePermissions:

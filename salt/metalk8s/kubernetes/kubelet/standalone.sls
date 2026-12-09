@@ -143,3 +143,11 @@ Configure kubelet service as standalone:
       - file: Create kubelet config file
     - watch_in:
       - service: Ensure kubelet running
+
+Reload systemd for the kubelet drop-ins:
+  module.run:
+    - service.systemctl_reload: []
+    - onchanges:
+      - file: Configure kubelet service as standalone
+    - require_in:
+      - service: Ensure kubelet running
