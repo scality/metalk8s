@@ -4,8 +4,9 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { rest } from 'msw';
 import { setupServer } from 'msw/node';
 import { configurationHandlers, shellConfig } from './__TESTS__/configurationHandlers';
-import App, { queryClient } from './FederatedApp';
+import App from './FederatedApp';
 import { waitForLoadingToFinish } from './navbar/__TESTS__/utils';
+import { queryClient, queryClientV5 } from './QueryClientProvider';
 import './navbar/index';
 
 const server = setupServer(...configurationHandlers);
@@ -47,10 +48,12 @@ describe('FederatedApp', () => {
         retry: false,
       },
     });
+    queryClientV5.setDefaultOptions({ queries: { retry: false } });
   });
   afterEach(() => {
     server.resetHandlers();
     queryClient.clear();
+    queryClientV5.clear();
   });
   afterAll(() => server.close());
   it('should display a loading state when resolving its configuration', () => {
