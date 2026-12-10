@@ -248,6 +248,23 @@ Wait minion available:
     an upgrade waits for, so Salt runs no image cache command on it. #}
 {%- if not pillar.metalk8s.nodes[node_name].get('version_applied') %}
 
+Check the registry pillar before filling the image cache:
+  salt.function:
+    - name: metalk8s.check_pillar_keys
+    - tgt: {{ node_name }}
+    - kwarg:
+        keys:
+          - metalk8s.registry.endpoints
+          - metalk8s.registry.ca
+        # We cannot raise when using `salt.function` as we need to return
+        # `False` to have a failed state
+        # https://github.com/saltstack/salt/issues/55503
+        raise_error: False
+    - retry:
+        attempts: 5
+    - require:
+      - salt: Check pillar before salt-minion configuration
+
 Fill the image cache on {{ node_name }}:
   salt.state:
     - tgt: {{ node_name }}
@@ -260,6 +277,7 @@ Fill the image cache on {{ node_name }}:
     - require:
       - salt: Wait minion available
       - salt: Check pillar before salt-minion configuration
+      - salt: Check the registry pillar before filling the image cache
       # NOTE: The node may already run Pods: older versions did not record
       # the annotation.
       - metalk8s_cordon: Cordon the node
@@ -397,12 +415,28 @@ Wait for API server to be available:
   - require:
     - salt: Run the highstate
 
+# The Pods scheduled once the node is uncordoned pull through the registry
+# mirror configuration, which the registry operator writes on every node.
+Wait for the registry mirror configuration on the node:
+  salt.function:
+    - name: file.file_exists
+    - tgt: {{ node_name }}
+    - arg:
+      - /etc/containerd/certs.d/_default/hosts.toml
+    - retry:
+        attempts: 30
+        interval: 10
+    - require:
+      - salt: Run the highstate
+      - http: Wait for API server to be available
+
 Uncordon the node:
   metalk8s_cordon.node_uncordoned:
     - name: {{ node_name }}
     - require:
       - salt: Run the highstate
       - http: Wait for API server to be available
+      - salt: Wait for the registry mirror configuration on the node
 
 {%- set master_minions = salt['metalk8s.minions_by_role']('master') %}
 
