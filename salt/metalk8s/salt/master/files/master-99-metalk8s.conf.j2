@@ -23,6 +23,7 @@ ext_pillar_first: true
 ext_pillar:
   - metalk8s: /etc/metalk8s/bootstrap.yaml
   - metalk8s_endpoints: {{ kubeconfig }}
+  - metalk8s_registry: {{ kubeconfig }}
   - metalk8s_nodes: {{ kubeconfig }}
   - metalk8s_private: {}
   - metalk8s_solutions: {}
