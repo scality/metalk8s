@@ -1,9 +1,8 @@
 import { waitFor } from '@testing-library/dom';
-import { renderHook } from '@testing-library/react';
+import { render, renderHook, screen } from '@testing-library/react';
 import { rest } from 'msw';
 import { setupServer } from 'msw/node';
-import { QueryClient } from 'react-query';
-import { QueryClientProvider } from '../QueryClientProvider';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { BuildtimeWebFinger, View } from './ConfigurationProviders';
 import { ConfigurationProvider, useFederatedRoutes } from './ConfigurationProviders';
 import { UIListProvider } from './UIListProvider';
@@ -108,7 +107,7 @@ describe('useFederatedRoutes', () => {
 
   const wrapper = ({ children }) => {
     return (
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <UIListProvider discoveryURL={testService}>
           <ConfigurationProvider>{children}</ConfigurationProvider>
         </UIListProvider>
@@ -331,5 +330,61 @@ describe('useFederatedRoutes', () => {
     await waitFor(() => {
       expect(result.current).toStrictEqual([]);
     });
+  });
+});
+
+describe('ConfigurationProvider', () => {
+  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+  afterEach(() => server.resetHandlers());
+  afterAll(() => server.close());
+
+  const renderProvider = () =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <UIListProvider discoveryURL={testService}>
+          <ConfigurationProvider>configured app</ConfigurationProvider>
+        </UIListProvider>
+      </QueryClientProvider>,
+    );
+
+  it('renders its children once every web finger is loaded', async () => {
+    renderProvider();
+
+    expect(await screen.findByText('configured app')).toBeInTheDocument();
+    expect(screen.queryByLabelText('loading')).not.toBeInTheDocument();
+  });
+
+  it('keeps showing the loader while a web finger is still in flight', async () => {
+    let releaseRuntimeConfig: () => void = () => {};
+    const runtimeConfigRequested = new Promise<void>((requested) => {
+      server.use(
+        rest.get(`http://test.local.test/.well-known/runtime-app-configuration`, async (req, res, ctx) => {
+          requested();
+          await new Promise<void>((release) => {
+            releaseRuntimeConfig = release;
+          });
+          return res(ctx.json(createRuntimeAppConfig('test-ui', 'test.local')));
+        }),
+      );
+    });
+
+    renderProvider();
+    await runtimeConfigRequested;
+
+    expect(screen.getByLabelText('loading')).toBeInTheDocument();
+    expect(screen.queryByText('configured app')).not.toBeInTheDocument();
+    releaseRuntimeConfig();
+    expect(await screen.findByText('configured app')).toBeInTheDocument();
+  });
+
+  it('keeps its children hidden when a web finger fails to load', async () => {
+    server.use(
+      rest.get(`http://test.local.test/.well-known/runtime-app-configuration`, (req, res, ctx) => res(ctx.status(500))),
+    );
+
+    renderProvider();
+
+    await waitFor(() => expect(screen.queryByLabelText('loading')).not.toBeInTheDocument());
+    expect(screen.queryByText('configured app')).not.toBeInTheDocument();
   });
 });
