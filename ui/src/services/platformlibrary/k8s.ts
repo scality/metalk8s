@@ -1,4 +1,4 @@
-import type { UseQueryOptions } from 'react-query';
+import type { UseQueryOptions } from '@tanstack/react-query';
 import { REFRESH_METRICS_GRAPH } from '../../constants';
 import { allSizeUnitsToBytes, bytesToSize } from '../utils';
 import { useK8sApiConfig } from '../k8s/api';

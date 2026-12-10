@@ -1,7 +1,7 @@
 import { ChartLegendWrapper } from '@scality/core-ui/dist/next';
 import { ChartLegend, LineTimeSerieChart, useMetricsTimeSpan } from '@scality/core-ui/dist/next';
 import { useCallback, useMemo } from 'react';
-import { UseQueryOptions } from 'react-query';
+import { UseQueryOptions } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { DASHBOARD_QUANTILE_SYNC_ID, HEIGHT_DEFAULT_CHART, PORT_NODE_EXPORTER } from '../constants';
 import { useChartSeries, useNodeAddressesSelector, useNodes } from '../hooks';

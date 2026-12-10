@@ -2,7 +2,7 @@ import { MetricsTimeSpanProvider } from '@scality/core-ui/dist/next';
 import { render, screen, waitForElementToBeRemoved } from '@testing-library/react';
 import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
-import { QueryClient } from 'react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { applyMiddleware, compose, createStore } from 'redux';
@@ -16,7 +16,6 @@ import { coreUIAvailableThemes } from '@scality/core-ui/dist/style/theme';
 import StartTimeProvider from '../../containers/StartTimeProvider';
 import reducer from '../../ducks/reducer';
 import translations_en from '../../translations/en.json';
-import { QueryClientProvider } from '../../QueryClientProvider';
 
 const composeEnhancers =
   // @ts-expect-error - FIXME when you are working on it

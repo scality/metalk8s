@@ -1,3 +1,4 @@
+import { QueryClient as TanstackQueryClient } from '@tanstack/react-query';
 import { QueryClient } from 'react-query';
 import { formatActiveAlerts, removeWarningAlerts, sortAlerts } from '../../services/alertUtils';
 import type { ToolContext } from '../types';
@@ -21,7 +22,9 @@ export const contextWith = (queryClient: QueryClient): ToolContext =>
     getToken: jest.fn().mockResolvedValue('a-fresh-token'),
     userData: undefined,
     selfConfiguration: { url: '/api/kubernetes' },
+    // The shell's alerts query lives in its react-query 3 client; the v5 one stays empty.
     queryClient,
+    queryClientV5: new TanstackQueryClient(),
   }) as ToolContext;
 
 /** What shell-ui's AlertProvider puts in the cache after Alertmanager answers. */

@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from 'react-query';
-import { isQueryIdle } from '../../services/queryStatus';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export const SMTPAuthTypes = ['CRAM-MD5', 'PLAIN', 'LOGIN', 'NO_AUTHENTICATION'] as const;
 
@@ -101,7 +100,7 @@ export const useAlertConfiguration = ({
     };
   }
 
-  if (configurationQuery.isLoading || isQueryIdle(configurationQuery)) {
+  if (configurationQuery.isPending) {
     return { alertConfiguration: { status: 'loading' }, logs };
   }
 

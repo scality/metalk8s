@@ -1,4 +1,4 @@
-import { QueryClient } from 'react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { k8sApi } from '../../services/k8s/clients';
 import { ALLOWED_KINDS, MAX_ITEMS } from '../../services/k8s/resources';
 import type { ToolContext } from '../types';
@@ -21,7 +21,7 @@ const makeContext = (overrides: Partial<ToolContext> = {}): ToolContext =>
     userData: undefined,
     selfConfiguration: { url: '/api/kubernetes' },
     // A real QueryClient: the tool fetches through it, so a fake would test nothing.
-    queryClient: new QueryClient(),
+    queryClientV5: new QueryClient(),
     ...overrides,
   }) as ToolContext;
 
