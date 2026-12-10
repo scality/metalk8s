@@ -1,4 +1,3 @@
-import { useCallback } from 'react';
 import { useQuery } from 'react-query';
 import { spacing } from '@scality/core-ui';
 
@@ -81,35 +80,43 @@ const NodePartitionTable = ({ instanceIP }: { instanceIP: string }) => {
     instance: `${instanceIP}:${PORT_NODE_EXPORTER}`,
   });
   const alertNF = alertList && alertList.alerts;
-  const { data: nodeFSResult, status } = useQuery(
-    ['nodeDevices', instanceIP],
-    useCallback(
-      () =>
-        Promise.all([queryNodeFSUsage(instanceIP), queryNodeFSSize(instanceIP)]).then(
-          ([nodeFSUsageResult, nodeFSSizeResult]) => {
-            if (
-              nodeFSUsageResult.status === 'success' &&
-              nodeFSSizeResult.status === 'success' &&
-              nodeFSUsageResult.data.resultType === 'vector' &&
-              nodeFSSizeResult.data.resultType === 'vector'
-            ) {
-              return {
-                nodeFSUsage: nodeFSUsageResult.data.result,
-                nodeFSSize: nodeFSSizeResult.data.result,
-              };
-            }
-          },
-        ),
-      [instanceIP],
-    ),
-  );
-  let partitions = [];
-  if (status === 'success')
-    partitions = getNodePartitionsTableData(nodeFSResult.nodeFSUsage, nodeFSResult.nodeFSSize, alertNF);
+  const {
+    data: nodeFSResult,
+    isFetching,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ['nodeDevices', instanceIP],
+    queryFn: () =>
+      Promise.all([queryNodeFSUsage(instanceIP), queryNodeFSSize(instanceIP)]).then(
+        ([nodeFSUsageResult, nodeFSSizeResult]) => {
+          if (
+            nodeFSUsageResult.status === 'success' &&
+            nodeFSSizeResult.status === 'success' &&
+            nodeFSUsageResult.data.resultType === 'vector' &&
+            nodeFSSizeResult.data.resultType === 'vector'
+          ) {
+            return {
+              nodeFSUsage: nodeFSUsageResult.data.result,
+              nodeFSSize: nodeFSSizeResult.data.result,
+            };
+          }
+          return null;
+        },
+      ),
+  });
+  // Undefined until the first answer so the table shows its loader; null is an answer with no vector.
+  const partitions =
+    nodeFSResult === undefined
+      ? undefined
+      : nodeFSResult
+        ? getNodePartitionsTableData(nodeFSResult.nodeFSUsage, nodeFSResult.nodeFSSize, alertNF)
+        : [];
   return (
     <Table
       revealDroppedColumns
-      status={status}
+      loading={isFetching || isLoading}
+      error={error}
       columns={columns}
       data={partitions}
       defaultSortingKey={'health'}

@@ -2,10 +2,9 @@ import { CoreUiThemeProvider } from '@scality/core-ui/dist/next';
 import { coreUIAvailableThemes } from '@scality/core-ui/dist/style/theme';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient } from 'react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import ActiveAlertsFilter from './ActiveAlertsFilters';
-import { QueryClientProvider } from '../QueryClientProvider';
+import { TestQueryClientProvider } from './__TEST__/util';
 
 describe('ActiveAlertsFilter', () => {
   it('should redirect on click', async () => {
@@ -17,14 +16,14 @@ describe('ActiveAlertsFilter', () => {
     };
 
     render(
-      <QueryClientProvider client={new QueryClient()}>
+      <TestQueryClientProvider>
         <CoreUiThemeProvider theme={coreUIAvailableThemes.darkRebrand}>
           <MemoryRouter>
             <ActiveAlertsFilter />
             <UrlChecker />
           </MemoryRouter>
         </CoreUiThemeProvider>
-      </QueryClientProvider>,
+      </TestQueryClientProvider>,
     );
 
     await userEvent.click(screen.getByRole('textbox', { name: 'Filter by severity' }));

@@ -54,16 +54,10 @@ export const QuantileTooltip: React.FC<QuantileTooltipProps> = ({
       isOnHoverFetchingNeeded,
       devices,
     ),
-    {
-      enabled: !!quantileData && isOnHoverFetchingNeeded && !!quantileData.q90,
-    },
   );
 
   const quantile5Result = useQuery(
     getQuantileHoverQuery(quantileData?.timestamp?.toString(), quantileData?.q5, '<', isOnHoverFetchingNeeded, devices),
-    {
-      enabled: !!quantileData && isOnHoverFetchingNeeded && !!quantileData.q5,
-    },
   );
 
   if (!active || !payload || !payload.length || !label || !quantileData) {

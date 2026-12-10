@@ -1,6 +1,6 @@
 import { MetricsTimeSpanProvider } from '@scality/core-ui/dist/next';
 import { render, screen, waitForElementToBeRemoved } from '@testing-library/react';
-import React from 'react';
+import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import { QueryClient } from 'react-query';
 import { Provider } from 'react-redux';
@@ -59,16 +59,22 @@ export const metalK8sConfig = {
   ui_base_path: '/platform',
   url_support: 'https://github.com/scality/metalk8s/discussions/new',
 };
+export const createTestQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+
+export const TestQueryClientProvider = ({ children }: { children?: React.ReactNode }) => {
+  const [queryClient] = useState(createTestQueryClient);
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+};
+
 export const AllTheProviders = (initialPath: string = '/') => {
   return ({ children }: { children: React.ReactNode }) => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: {
-          // ✅ turns retries off
-          retry: false,
-        },
-      },
-    });
     const theme = coreUIAvailableThemes.darkRebrand;
 
     // When you use jest-preview, you need to set the environment variable JEST_PREVIEW at on.
@@ -79,7 +85,7 @@ export const AllTheProviders = (initialPath: string = '/') => {
           <IntlProvider locale="en" messages={translations_en}>
             <ToastProvider>
               <Provider store={buildStore()}>
-                <QueryClientProvider client={queryClient}>
+                <TestQueryClientProvider>
                   <MetricsTimeSpanProvider>
                     <StartTimeProvider>
                       <AlertProvider>
@@ -87,7 +93,7 @@ export const AllTheProviders = (initialPath: string = '/') => {
                       </AlertProvider>
                     </StartTimeProvider>
                   </MetricsTimeSpanProvider>
-                </QueryClientProvider>
+                </TestQueryClientProvider>
               </Provider>
             </ToastProvider>
           </IntlProvider>
@@ -101,7 +107,7 @@ export const AllTheProviders = (initialPath: string = '/') => {
           <IntlProvider locale="en" messages={translations_en}>
             <ToastProvider>
               <Provider store={buildStore()}>
-                <QueryClientProvider client={queryClient}>
+                <TestQueryClientProvider>
                   <MetricsTimeSpanProvider>
                     <StartTimeProvider>
                       <AlertProvider>
@@ -109,7 +115,7 @@ export const AllTheProviders = (initialPath: string = '/') => {
                       </AlertProvider>
                     </StartTimeProvider>
                   </MetricsTimeSpanProvider>
-                </QueryClientProvider>
+                </TestQueryClientProvider>
               </Provider>
             </ToastProvider>
           </IntlProvider>

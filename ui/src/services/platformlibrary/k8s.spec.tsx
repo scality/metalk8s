@@ -1,11 +1,11 @@
 import React from 'react';
 import { setupServer } from 'msw/node';
 import { rest } from 'msw';
-import { renderHook } from '@testing-library/react-hooks';
-import { QueryClient, useQuery } from 'react-query';
+import { renderHook, waitFor } from '@testing-library/react';
+import { useQuery } from 'react-query';
 import { getNodesCountQuery, getVolumesCountQuery } from './k8s';
 import { afterAll, beforeAll, jest } from '@jest/globals';
-import { QueryClientProvider } from '../../QueryClientProvider';
+import { TestQueryClientProvider } from '../../components/__TEST__/util';
 const k8sUrl = 'https://10.0.0.1:8443/api/kubernetes';
 const nodes = {
   kind: 'NodeList',
@@ -43,35 +43,23 @@ describe('getNodesCount', () => {
   );
   afterEach(() => server.resetHandlers());
 
-  const wrapper = ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+  const wrapper = TestQueryClientProvider;
 
   it('should return the number of nodes in the cluster', async () => {
     // S
-    const { result, waitForNextUpdate } = renderHook(
-      // @ts-expect-error - FIXME when you are working on it
-      () => useQuery(getNodesCountQuery(k8sUrl, token)),
-      {
-        wrapper,
-      },
-    );
-    // E
-    await waitForNextUpdate();
-    // V
-    expect(result.current.data).toEqual(1);
+    const { result } = renderHook(() => useQuery(getNodesCountQuery(k8sUrl, token)), {
+      wrapper,
+    });
+    // E & V
+    await waitFor(() => expect(result.current.data).toEqual(1));
   });
   it('should return the number of volumes in the cluster', async () => {
     // S
-    const { result, waitForNextUpdate } = renderHook(
-      // @ts-expect-error - FIXME when you are working on it
-      () => useQuery(getVolumesCountQuery(k8sUrl, token)),
-      {
-        wrapper,
-      },
-    );
-    // E
-    await waitForNextUpdate();
-    // V
-    expect(result.current.data).toEqual(5);
+    const { result } = renderHook(() => useQuery(getVolumesCountQuery(k8sUrl, token)), {
+      wrapper,
+    });
+    // E & V
+    await waitFor(() => expect(result.current.data).toEqual(5));
   });
   afterAll(() => {
     server.close();

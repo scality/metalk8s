@@ -42,8 +42,9 @@ export const notLoadedYet = () => {
 export const failed = async (httpStatus: number) => {
   const queryClient = new QueryClient();
   queryClient.getQueryCache().build(queryClient, { queryKey: ['activeAlerts'], initialData: [] });
-  await queryClient.prefetchQuery(['activeAlerts'], () =>
-    Promise.reject(new Error(`Alert manager responded with ${httpStatus}`)),
-  );
+  await queryClient.prefetchQuery({
+    queryKey: ['activeAlerts'],
+    queryFn: () => Promise.reject(new Error(`Alert manager responded with ${httpStatus}`)),
+  });
   return contextWith(queryClient);
 };
