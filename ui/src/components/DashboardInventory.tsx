@@ -62,14 +62,8 @@ const DashboardInventory = () => {
   const volumesStatus = highestAlertToStatus(volumesAlerts);
   const { getToken } = useAuth();
   const config = useTypedSelector((state) => state.config.api?.url);
-  const { data: volumesCount } = useQuery(
-    // @ts-expect-error - FIXME when you are working on it
-    getVolumesCountQuery(config || '', getToken),
-  );
-  const { data: nodesCount } = useQuery(
-    // @ts-expect-error - FIXME when you are working on it
-    getNodesCountQuery(config || '', getToken),
-  );
+  const { data: volumesCount } = useQuery(getVolumesCountQuery(config || '', getToken));
+  const { data: nodesCount } = useQuery(getNodesCountQuery(config || '', getToken));
   const navigate = useBasenameRelativeNavigate();
 
   return (

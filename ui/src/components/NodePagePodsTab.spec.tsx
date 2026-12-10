@@ -2,13 +2,12 @@ import { coreUIAvailableThemes } from '@scality/core-ui/dist/style/theme';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import { QueryClient } from 'react-query';
 import { useSelector } from 'react-redux';
 import { ThemeProvider } from 'styled-components';
 import { mockOffsetSize } from '../tests/mocks/util';
 import translations_en from '../translations/en.json';
 import NodePagePodsTab from './NodePagePodsTab';
-import { QueryClientProvider } from '../QueryClientProvider';
+import { TestQueryClientProvider } from './__TEST__/util';
 
 const mockUseSelector = useSelector as jest.Mock;
 
@@ -37,21 +36,11 @@ const selectors = {
 
 const CustomWrapper = ({ children }: { children?: React.ReactNode }) => {
   return (
-    <QueryClientProvider
-      client={
-        new QueryClient({
-          defaultOptions: {
-            queries: {
-              retry: false,
-            },
-          },
-        })
-      }
-    >
+    <TestQueryClientProvider>
       <IntlProvider locale="en" messages={translations_en}>
         <ThemeProvider theme={coreUIAvailableThemes.darkRebrand}>{children}</ThemeProvider>
       </IntlProvider>
-    </QueryClientProvider>
+    </TestQueryClientProvider>
   );
 };
 jest.mock('react-redux', () => ({

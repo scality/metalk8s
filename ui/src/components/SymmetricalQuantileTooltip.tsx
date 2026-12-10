@@ -17,14 +17,14 @@ type SymmetricalQuantileTooltipProps = {
     | 'day-month-abbreviated-hour-minute'
     | 'day-month-abbreviated-hour-minute-second'
     | 'long-date-without-weekday';
-  getAboveQuantileHoverQuery?: (
+  getAboveQuantileHoverQuery: (
     timestamp?: string,
     threshold?: number,
     operator?: '>' | '<',
     isOnHoverFetchingRequired?: boolean,
     devices?: string | string[],
   ) => any;
-  getBelowQuantileHoverQuery?: (
+  getBelowQuantileHoverQuery: (
     timestamp?: string,
     threshold?: number,
     operator?: '>' | '<',
@@ -68,56 +68,44 @@ export const SymmetricalQuantileTooltip: React.FC<SymmetricalQuantileTooltipProp
 
   // Fetch quantile hover data for above queries
   const quantile90AboveResult = useQuery(
-    getAboveQuantileHoverQuery?.(
+    getAboveQuantileHoverQuery(
       quantileData?.timestamp?.toString(),
       quantileData?.q90.above,
       '>',
       isOnHoverFetchingNeeded,
       devices,
     ),
-    {
-      enabled: !!quantileData && isOnHoverFetchingNeeded && !!getAboveQuantileHoverQuery && !!quantileData.q90.above,
-    },
   );
 
   const quantile5AboveResult = useQuery(
-    getAboveQuantileHoverQuery?.(
+    getAboveQuantileHoverQuery(
       quantileData?.timestamp?.toString(),
       quantileData?.q5.above,
       '<',
       isOnHoverFetchingNeeded,
       devices,
     ),
-    {
-      enabled: !!quantileData && isOnHoverFetchingNeeded && !!getAboveQuantileHoverQuery && !!quantileData.q5.above,
-    },
   );
 
   // Fetch quantile hover data for below queries
   const quantile90BelowResult = useQuery(
-    getBelowQuantileHoverQuery?.(
+    getBelowQuantileHoverQuery(
       quantileData?.timestamp?.toString(),
       quantileData?.q90.below,
       '>',
       isOnHoverFetchingNeeded,
       devices,
     ),
-    {
-      enabled: !!quantileData && isOnHoverFetchingNeeded && !!getBelowQuantileHoverQuery && !!quantileData.q90.below,
-    },
   );
 
   const quantile5BelowResult = useQuery(
-    getBelowQuantileHoverQuery?.(
+    getBelowQuantileHoverQuery(
       quantileData?.timestamp?.toString(),
       quantileData?.q5.below,
       '<',
       isOnHoverFetchingNeeded,
       devices,
     ),
-    {
-      enabled: !!quantileData && isOnHoverFetchingNeeded && !!getBelowQuantileHoverQuery && !!quantileData.q5.below,
-    },
   );
 
   // Create sorted payload

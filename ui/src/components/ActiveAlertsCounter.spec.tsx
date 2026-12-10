@@ -3,10 +3,9 @@ import { coreUIAvailableThemes } from '@scality/core-ui/dist/style/theme';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PropsWithChildren } from 'react';
-import { QueryClient } from 'react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { STATUS_CRITICAL, STATUS_WARNING } from '../constants';
-import { QueryClientProvider } from '../QueryClientProvider';
+import { TestQueryClientProvider } from './__TEST__/util';
 import ActiveAlertsCounter from './ActiveAlertsCounter';
 
 const AlertsPage = () => {
@@ -27,11 +26,11 @@ const defaultProps = {
 const initialPath = '/nodes/node1/overview';
 
 const wrapper = ({ children }: PropsWithChildren) => (
-  <QueryClientProvider client={new QueryClient()}>
+  <TestQueryClientProvider>
     <CoreUiThemeProvider theme={coreUIAvailableThemes.darkRebrand}>
       <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>
     </CoreUiThemeProvider>
-  </QueryClientProvider>
+  </TestQueryClientProvider>
 );
 
 const renderWithRoutes = () =>

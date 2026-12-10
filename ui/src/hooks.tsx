@@ -22,6 +22,7 @@ import type { RootState } from './ducks/reducer';
 import { getVolumeListData } from './services/NodeVolumesUtils';
 import { filterAlerts, getHealthStatus } from './services/alertUtils';
 import { getNodesInterfacesString } from './services/graphUtils';
+import { isQueryIdle } from './services/queryStatus';
 import { useK8sApiConfig } from './services/k8s/api';
 import type { TimeSpanProps } from './services/platformlibrary/metrics';
 import type { PrometheusQueryResult } from './services/prometheus/api';
@@ -42,9 +43,9 @@ export const useTypedSelector: <TSelected>(
 export const useNodes = (): V1Node[] => {
   const { coreV1 } = useK8sApiConfig();
   const { getToken } = useAuth();
-  const nodesQuery = useQuery(
-    'nodesNames',
-    async () => {
+  const nodesQuery = useQuery({
+    queryKey: ['nodesNames'],
+    queryFn: async () => {
       coreV1.setDefaultAuthentication({
         applyToRequest: async (req) => {
           req.headers.authorization = `Bearer ${await getToken()}`;
@@ -59,12 +60,10 @@ export const useNodes = (): V1Node[] => {
         return [];
       });
     },
-    {
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      refetchInterval: REFRESH_METRICS_GRAPH,
-    },
-  );
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchInterval: REFRESH_METRICS_GRAPH,
+  });
   return nodesQuery.data || [];
 };
 export const useNodeAddressesSelector = (
@@ -246,8 +245,8 @@ export const useSymetricalChartSeries = ({
   );
 
   const isLoading =
-    aboveQueries.some((query) => query.isLoading || query.isIdle) ||
-    belowQueries.some((query) => query.isLoading || query.isIdle);
+    aboveQueries.some((query) => query.isLoading || isQueryIdle(query)) ||
+    belowQueries.some((query) => query.isLoading || isQueryIdle(query));
 
   const queriesAboveData = aboveQueries
     .map((query) => query.data)

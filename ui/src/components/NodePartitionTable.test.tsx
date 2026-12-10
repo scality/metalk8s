@@ -7,6 +7,7 @@ import { initialize as initializeProm } from '../services/prometheus/api';
 import { initialize as initializeLoki } from '../services/loki/api';
 import { mockOffsetSize } from '../tests/mocks/util';
 import { useAlerts } from '../containers/AlertProvider';
+import { onlineManager } from 'react-query';
 
 const server = setupServer(
   rest.get(`http://${FAKE_CONTROL_PLANE_IP}:8443/api/prometheus/api/v1/query_range`, (req, res, ctx) => {
@@ -356,6 +357,16 @@ describe('the system partition table', () => {
     expect(
       screen.getByText('An error occurred while loading the system partitions, please refresh the page.'),
     ).toBeInTheDocument();
+  });
+  test('shows its loader while the query waits for the network', () => {
+    onlineManager.setOnline(false);
+    try {
+      render(<NodePartitionTable instanceIP={'192.168.1.29'} />);
+
+      expect(screen.getByText(/Loading system partitions.../i)).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
   afterAll(() => {
     server.close();
