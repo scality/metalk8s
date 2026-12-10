@@ -7,7 +7,6 @@ import { ToastProvider } from '@scality/core-ui/dist/components/toast/ToastProvi
 import { FederatedComponent, FederatedComponentProps, SolutionUI } from '@scality/module-federation';
 import React, { useEffect, useMemo } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { QueryClient } from 'react-query';
 import { BrowserRouter, Route } from 'react-router';
 
 import { loadShare } from '@module-federation/enhanced/runtime';
@@ -28,7 +27,7 @@ import { MCPRegistrar } from './mcp/MCPRegistrar';
 import { SolutionsNavbar } from './navbar';
 import { LanguageProvider, useLanguage } from './navbar/lang';
 import NotificationCenterProvider from './NotificationCenterProvider';
-import { QueryClientProvider } from './QueryClientProvider';
+import { ShellQueryClientProviders } from './QueryClientProvider';
 import { PageViewTracker } from './telemetry/PageViewTracker';
 
 /**
@@ -46,7 +45,6 @@ const mockLoadShare: typeof loadShare = () => {
 };
 const loadShareModule = process.env.NODE_ENV === 'test' ? mockLoadShare : loadShare;
 
-export const queryClient = new QueryClient();
 
 export type FederatedAppProps = {
   shellHooks: ShellHooks;
@@ -244,7 +242,7 @@ const AppProviderWrapper = () => {
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient} contextSharing={true}>
+    <ShellQueryClientProviders>
       <ShellConfigProvider shellConfigUrl={'/shell/config.json'}>
         <ShellThemeSelectorProvider>
           {(theme) => (
@@ -268,6 +266,6 @@ export default function App() {
           )}
         </ShellThemeSelectorProvider>
       </ShellConfigProvider>
-    </QueryClientProvider>
+    </ShellQueryClientProviders>
   );
 }
