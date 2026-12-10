@@ -2,11 +2,10 @@ import React from 'react';
 import { setupServer } from 'msw/node';
 import { rest } from 'msw';
 import { renderHook } from '@testing-library/react-hooks';
-import { QueryClient } from 'react-query';
 import AlertProvider from './AlertProvider';
 import { useHighestSeverityAlerts } from './alertHooks';
 import { afterAll, beforeAll, jest } from '@jest/globals';
-import { QueryClientProvider } from '../QueryClientProvider';
+import { TestQueryClientsProvider } from '../__TESTS__/queryClients';
 
 jest.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({
@@ -89,7 +88,6 @@ const server = setupServer(
   }),
 );
 describe('useHighestSeverityAlerts hook', () => {
-  jest.useFakeTimers();
   beforeAll(() =>
     server.listen({
       onUnhandledRequest: 'error',
@@ -100,9 +98,9 @@ describe('useHighestSeverityAlerts hook', () => {
     server.close();
   });
   const wrapper = ({ children }) => (
-    <QueryClientProvider client={new QueryClient()}>
+    <TestQueryClientsProvider>
       <AlertProvider alertManagerUrl={testService}>{children}</AlertProvider>
-    </QueryClientProvider>
+    </TestQueryClientsProvider>
   );
 
   it('should only get the VolumeAtRisk alert when both VolumeAtRisk and VolumeDegraded are active', async () => {

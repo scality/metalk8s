@@ -2,7 +2,6 @@ import { CoreUiThemeProvider } from '@scality/core-ui/dist/components/coreuithem
 import { renderHook } from '@testing-library/react-hooks';
 import { setupServer } from 'msw/node';
 import React from 'react';
-import { QueryClient } from 'react-query';
 import { MemoryRouter } from 'react-router';
 
 import { render, screen, waitFor, act } from '@testing-library/react';
@@ -18,20 +17,14 @@ import { ShellThemeSelectorProvider } from '../initFederation/ShellThemeSelector
 import { waitForLoadingToFinish } from './__TESTS__/utils';
 import { LanguageProvider } from './lang';
 import { useNavbar } from './navbarHooks';
-import { QueryClientProvider } from '../QueryClientProvider';
+import { createTestQueryClients, TestQueryClientsProvider } from '../__TESTS__/queryClients';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: false,
-    },
-  },
-});
+const queryClients = createTestQueryClients();
 const server = setupServer(...configurationHandlers);
 
 export const wrapper = ({ children }) => {
   return (
-    <QueryClientProvider client={queryClient}>
+    <TestQueryClientsProvider clients={queryClients}>
       <ShellConfigProvider shellConfigUrl={'/shell/config.json'}>
         <ShellThemeSelectorProvider>
           {(theme) => (
@@ -53,7 +46,7 @@ export const wrapper = ({ children }) => {
           )}
         </ShellThemeSelectorProvider>
       </ShellConfigProvider>
-    </QueryClientProvider>
+    </TestQueryClientsProvider>
   );
 };
 
@@ -68,7 +61,8 @@ describe('useNavbar', () => {
   });
   afterEach(() => {
     server.resetHandlers();
-    queryClient.clear();
+    queryClients.queryClient.clear();
+    queryClients.queryClientV5.clear();
   });
   afterAll(() => server.close());
   const expectedDefaultNavbarLinks = {

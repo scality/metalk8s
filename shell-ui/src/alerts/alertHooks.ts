@@ -1,8 +1,8 @@
 import { useContext } from 'react';
-import { Query } from 'react-query';
 import { AlertContext } from './alertContext';
 import type { FilterLabels, Alert } from './services/alertUtils';
 import { getHealthStatus, filterAlerts } from './services/alertUtils';
+import { type V3QueryResult, toV3QueryResult } from './v3QueryResult';
 export const getPlatformAlertSelectors = (): FilterLabels => {
   return {
     alertname: ['ClusterAtRisk', 'ClusterDegraded'],
@@ -85,18 +85,19 @@ export const useHighestSeverityAlerts = (filters: FilterLabels): Alert[] => {
 /**
  * Hook that enables retrieval of alerts fetched by <AlertProvider />
  *
- * @returns react query result
+ * @returns the alerts query result, in react-query 3 shape: `status` is 'idle' | 'loading' | 'success' | 'error'
  */
-export function useAlerts(filters?: FilterLabels) {
+export function useAlerts(filters?: FilterLabels): Omit<V3QueryResult<Alert[]>, 'data'> & { alerts?: Alert[] } {
   const query = useContext(AlertContext);
 
   if (!query) {
     throw new Error('The useAlerts hook can only be used within AlertProvider.');
-  } else if (query.status === 'success') {
-    const newQuery = { ...query, alerts: filterAlerts(query.data, filters) };
-    delete newQuery.data;
-    return newQuery;
   }
 
-  return query;
+  const result = toV3QueryResult(query);
+  if (result.status === 'success') {
+    const { data, ...rest } = result;
+    return { ...rest, alerts: filterAlerts(data, filters) };
+  }
+  return result;
 }
