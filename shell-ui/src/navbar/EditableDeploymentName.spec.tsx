@@ -2,11 +2,10 @@ import type { ComponentProps, PropsWithChildren } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { jest } from '@jest/globals';
 import userEvent from '@testing-library/user-event';
-import { QueryClient } from 'react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CoreUiThemeProvider } from '@scality/core-ui/dist/components/coreuithemeprovider/CoreUiThemeProvider';
 import { coreUIAvailableThemes } from '@scality/core-ui/dist/style/theme';
 
-import { QueryClientProvider } from '../QueryClientProvider';
 import { EditableDeploymentName } from './EditableDeploymentName';
 import type { InstanceNameAdapter } from './InstanceName';
 

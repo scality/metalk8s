@@ -8,7 +8,7 @@ import { SecondaryText, Text } from '@scality/core-ui/dist/components/text/Text.
 import { Tooltip } from '@scality/core-ui/dist/components/tooltip/Tooltip.component';
 import { Stack, spacing } from '@scality/core-ui/dist/spacing';
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from 'react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import styled from 'styled-components';
 import { INSTANCE_NAME_QUERY_KEY, type InstanceNameAdapter } from './InstanceName';
 
@@ -158,11 +158,11 @@ export function EditableDeploymentName({
       setModalOpen(false);
     },
     onSettled: () => {
-      queryClient.invalidateQueries([INSTANCE_NAME_QUERY_KEY]);
+      queryClient.invalidateQueries({ queryKey: [INSTANCE_NAME_QUERY_KEY] });
     },
   });
 
-  const isMutationLoading = mutation.isLoading;
+  const isMutationLoading = mutation.isPending;
   const showInputError = !!inputValidationError;
 
   const handleEditStart = () => {
@@ -206,7 +206,7 @@ export function EditableDeploymentName({
   const handleModalCancel = () => {
     setModalOpen(false);
     setInputValidationError(undefined);
-    if (!mutation.isLoading) {
+    if (!mutation.isPending) {
       mutation.reset();
     }
   };

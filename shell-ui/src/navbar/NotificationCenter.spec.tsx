@@ -2,7 +2,6 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { debug } from 'jest-preview';
 import type { PropsWithChildren } from 'react';
-import { QueryClient } from 'react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { CoreUiThemeProvider } from '@scality/core-ui/dist/components/coreuithemeprovider/CoreUiThemeProvider';
 import { coreUIAvailableThemes } from '@scality/core-ui/dist/style/theme';
@@ -11,7 +10,7 @@ import NotificationCenterProvider, {
   type InternalNotification,
   type Notification,
 } from '../NotificationCenterProvider';
-import { QueryClientProvider } from '../QueryClientProvider';
+import { TestQueryClientsProvider } from '../__TESTS__/queryClients';
 import { useNotificationCenter } from '../useNotificationCenter';
 import { prepareRenderMultipleHooks } from './__TESTS__/testMultipleHooks';
 import NotificationCenter from './NotificationCenter';
@@ -28,7 +27,7 @@ describe('NotificationCenter', () => {
   const wrapper = ({ children }: PropsWithChildren<Record<string, never>>) => {
     return (
       <CoreUiThemeProvider theme={coreUIAvailableThemes.darkRebrand}>
-        <QueryClientProvider client={new QueryClient()}>
+        <TestQueryClientsProvider>
           <MemoryRouter>
             <ShellHistoryProvider>
               <NotificationCenterProvider>
@@ -43,7 +42,7 @@ describe('NotificationCenter', () => {
               </NotificationCenterProvider>
             </ShellHistoryProvider>
           </MemoryRouter>
-        </QueryClientProvider>
+        </TestQueryClientsProvider>
       </CoreUiThemeProvider>
     );
   };
