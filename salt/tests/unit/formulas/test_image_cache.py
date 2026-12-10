@@ -411,8 +411,9 @@ def test_image_cache_resources_adopt_the_provisioned_cache(
 
     Same name as in `test_provisioning_names_match_the_image_cache_resources`,
     or the agent pulls the variant again next to the copy already there. The
-    source names the endpoint address: the agent does not go through containerd.
-    The `part-of` label is what the post-upgrade selects the old resources by.
+    source is the upstream name, which the agent pulls through the cluster
+    registry. The `part-of` label is what the post-upgrade selects the old
+    resources by.
     """
     for case_id, states in rendered_states:
         for variant, node_selector in RESOURCE_NODE_SELECTORS.items():
@@ -426,10 +427,8 @@ def test_image_cache_resources_adopt_the_provisioned_cache(
             ), case_id
             assert manifest["spec"].get("nodeSelector") == node_selector, case_id
             assert manifest["metadata"].get("labels") == PART_OF_METALK8S, case_id
-            assert re.fullmatch(
-                rf"[0-9.]+:[0-9]+/{re.escape(image_info['image'])}:"
-                rf"{re.escape(version)}",
-                manifest["spec"]["source"],
+            assert (
+                manifest["spec"]["source"] == f"{image_info['image']}:{version}"
             ), f"unexpected source '{manifest['spec']['source']}' ({case_id})"
 
 

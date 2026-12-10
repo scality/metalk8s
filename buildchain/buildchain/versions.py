@@ -365,8 +365,8 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="image-cache-agent",
-        version="v0.1.0-alpha.2",
-        digest="sha256:a7f7c2c188acd2820618ff524b7183c27da7ec8cfa1f2878856364ea32c622ad",
+        version="v0.1.0",
+        digest="sha256:ffca68ad4a661e12863661c5ab2e736c3548cf1dca377f6bbd7813ce0761e2b5",
     ),
     Image(
         name="node-warden-operator",
@@ -634,10 +634,10 @@ PREBUILT_RPMS: Tuple[PrebuiltRPM, ...] = (
         name="containerd-image-preload",
         repo="scality",
         source="scality/image-cache",
-        tag="v0.1.0-alpha.2",
+        tag="v0.1.0",
         sha256={
-            "8": "606bd150f7768823b789b6f02ee916c1442bb8bc3ed12728c38b968ad7af3d19",
-            "9": "31a317ebe27548dddf389ad9dcc954713682ee16176a5639a55e719f75d59bae",
+            "8": "3879078396ea59c08fc228532e74dcd5fa60ee6ab3eb64af6dd097c2b649e61f",
+            "9": "76a6def384258662c5078b4f69e7f23a8c556c8d909d3370ec752f04bc90ed78",
         },
     ),
     # Fills the image cache at bootstrap and at join. A static binary, it
@@ -646,10 +646,10 @@ PREBUILT_RPMS: Tuple[PrebuiltRPM, ...] = (
         name="imagecachectl",
         repo="scality",
         source="scality/image-cache",
-        tag="v0.1.0-alpha.2",
+        tag="v0.1.0",
         sha256={
-            "8": "31941e9c4019481eea7d07286f6334b2ff778179b75cc39d2414f6f3179260cd",
-            "9": "bfc28af473859468b95beb581aafcf3474aea55ae3bc86fa57a03796007f1fb5",
+            "8": "62c34b591cd7a33b8b85584f5ce17e7b4c7022eb6ac1d146760fb48a94d124e8",
+            "9": "5116faf2a8e33ebd4565a30796c6312593568386f0157c76ff33b5f3b5de837c",
         },
         arch="x86_64",
     ),

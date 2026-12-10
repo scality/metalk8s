@@ -10,7 +10,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.21.0
+    controller-gen.kubebuilder.io/version: v0.23.0
   name: imagecaches.image-cache.scality.com
 spec:
   group: image-cache.scality.com
@@ -288,7 +288,8 @@ spec:
       - args:
         - --metrics-bind-address=:8443
         - --health-probe-bind-address=:8081
-        - --plain-http
+        - --ca-file=/etc/image-cache/registry-ca/ca.crt
+        - --mirror=$(REGISTRY_MIRROR)
         command:
         - /manager
         env:
@@ -296,7 +297,12 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.nodeName
-        image: ghcr.io/scality/image-cache-agent:v0.1.0-alpha.2
+        - name: REGISTRY_MIRROR
+          valueFrom:
+            configMapKeyRef:
+              key: endpoint
+              name: registry-ca
+        image: ghcr.io/scality/image-cache-agent:v0.1.0
         livenessProbe:
           httpGet:
             path: /healthz
@@ -332,6 +338,9 @@ spec:
         volumeMounts:
         - mountPath: /var/lib/image-cache
           name: image-cache
+        - mountPath: /etc/image-cache/registry-ca
+          name: registry-ca
+          readOnly: true
       nodeSelector:
         kubernetes.io/arch: amd64
       securityContext:
@@ -348,5 +357,18 @@ spec:
           path: /var/lib/image-cache
           type: DirectoryOrCreate
         name: image-cache
+      - configMap:
+          items:
+          - key: ca.crt
+            path: ca.crt
+          name: registry-ca
+        name: registry-ca
+---
+apiVersion: metalk8s.scality.com/v1alpha1
+kind: MirrorConfig
+metadata:
+  name: registry-ca
+  namespace: metalk8s-image-cache
+spec: {}
 
 {% endraw %}
