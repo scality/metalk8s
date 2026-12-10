@@ -20,6 +20,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
@@ -102,11 +103,19 @@ type VirtualIPPoolStatus struct {
 
 // VirtualIPPool is the Schema for the virtualippools API
 type VirtualIPPool struct {
-	metav1.TypeMeta   `json:",inline"`
-	metav1.ObjectMeta `json:"metadata,omitempty"`
+	metav1.TypeMeta `json:",inline"`
 
-	Spec   VirtualIPPoolSpec   `json:"spec,omitempty"`
-	Status VirtualIPPoolStatus `json:"status,omitempty"`
+	// metadata is a standard object metadata
+	// +optional
+	metav1.ObjectMeta `json:"metadata,omitzero"`
+
+	// spec defines the desired state of VirtualIPPool
+	// +optional
+	Spec VirtualIPPoolSpec `json:"spec,omitempty"`
+
+	// status defines the observed state of VirtualIPPool
+	// +optional
+	Status VirtualIPPoolStatus `json:"status,omitzero"`
 }
 
 // Compute the ConfigMap name for a pool
@@ -164,10 +173,13 @@ func (v *VirtualIPPool) GetReadyCondition() *Condition {
 // VirtualIPPoolList contains a list of VirtualIPPool
 type VirtualIPPoolList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata,omitempty"`
+	metav1.ListMeta `json:"metadata,omitzero"`
 	Items           []VirtualIPPool `json:"items"`
 }
 
 func init() {
-	SchemeBuilder.Register(&VirtualIPPool{}, &VirtualIPPoolList{})
+	SchemeBuilder.Register(func(s *runtime.Scheme) error {
+		s.AddKnownTypes(SchemeGroupVersion, &VirtualIPPool{}, &VirtualIPPoolList{})
+		return nil
+	})
 }

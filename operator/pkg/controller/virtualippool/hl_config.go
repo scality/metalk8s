@@ -2,6 +2,7 @@ package virtualippool
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v2"
@@ -97,10 +98,5 @@ func (c *HLConfig) GetAddr(ip string) *VIPAddress {
 }
 
 func (c *HLConfig) isSupportedApiVersion() bool {
-	for _, apiVersion := range supportedApiVersion {
-		if c.ApiVersion == apiVersion {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(supportedApiVersion, c.ApiVersion)
 }

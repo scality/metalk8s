@@ -37,7 +37,7 @@ var _ = Describe("ClusterConfig", func() {
 
 			var wg sync.WaitGroup
 
-			for i := 0; i < 20; i++ {
+			for i := range 20 {
 				wg.Add(2)
 				go func(v int) {
 					defer wg.Done()
@@ -52,7 +52,7 @@ var _ = Describe("ClusterConfig", func() {
 
 			wg.Wait()
 
-			for i := 0; i < 20; i++ {
+			for i := range 20 {
 				wg.Add(1)
 				go func(v int) {
 					defer wg.Done()
