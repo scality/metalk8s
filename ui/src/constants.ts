@@ -5,6 +5,13 @@ export const REFRESH_METRICS_GRAPH = 60000;
 export const FR_LANG = 'FR';
 export const EN_LANG = 'EN';
 export const LANGUAGE = 'language';
+/**
+ * The alert that fires permanently to prove the alerting pipeline works (`expr: vector(1)`,
+ * severity none). Its ABSENCE is the signal: the navbar raises "Alerting Service is Unavailable"
+ * on it, and getAlerts reports it to the assistant, so both have to mean the same alert.
+ */
+export const WATCHDOG_ALERT_NAME = 'Watchdog';
+
 export const STATUS_WARNING = 'warning';
 export const STATUS_CRITICAL = 'critical';
 export const STATUS_SUCCESS = 'success';
@@ -55,6 +62,8 @@ const NODE_HIGHNUMBER_CONNTRACKENTRIES_USED = 'NodeHighNumberConntrackEntriesUse
 const NODE_CLOCK_SKEW_DETECTED = 'NodeClockSkewDetected';
 const NODE_CLOCK_NOT_SYNCHRONISING = 'NodeClockNotSynchronising';
 const NODE_NETWORK_INTERFACE_FLAPPING = 'NodeNetworkInterfaceFlapping';
+const NODE_BONDING_DEGRADED = 'NodeBondingDegraded';
+const NODE_BONDING_PORT_MISSING = 'NodeBondingPortMissing';
 const KUBE_NODE_NOT_READY = 'KubeNodeNotReady';
 const KUBE_NODE_UNREACHABLE = 'KubeNodeUnreachable';
 const KUBELET_TOOMANY_PODS = 'KubeletTooManyPods';
@@ -72,6 +81,8 @@ export const NODE_ALERTS_GROUP = [
   NODE_CLOCK_SKEW_DETECTED,
   NODE_CLOCK_NOT_SYNCHRONISING,
   NODE_NETWORK_INTERFACE_FLAPPING,
+  NODE_BONDING_DEGRADED,
+  NODE_BONDING_PORT_MISSING,
   KUBE_NODE_NOT_READY,
   KUBE_NODE_UNREACHABLE,
   KUBELET_TOOMANY_PODS,

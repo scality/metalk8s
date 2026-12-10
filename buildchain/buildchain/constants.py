@@ -5,7 +5,7 @@
 
 from pathlib import Path
 import subprocess
-from typing import List, Optional, FrozenSet
+from typing import Dict, List, Optional, FrozenSet
 
 from buildchain import ROOT  # Re-export ROOT through this module.
 from buildchain import config, versions
@@ -33,6 +33,8 @@ THANOS_REPOSITORY: str = "quay.io/thanos"
 CERT_MANAGER_REPOSITORY: str = "quay.io/jetstack"
 OAUTH2_PROXY_REPOSITORY: str = "quay.io/oauth2-proxy"
 SCALITY_REPOSITORY: str = "ghcr.io/scality"
+# Locally built images are named after it, as published for `shell-ui`.
+METALK8S_REPOSITORY: str = f"{SCALITY_REPOSITORY}/metalk8s"
 
 # Registry endpoint the nodes resolve through their containerd mirror
 # configuration: kept in sync with `repo:registry_endpoint` in
@@ -84,7 +86,13 @@ UI_ASSETS: Path = UI_BRANDING / "assets"
 
 # Path to the chart files
 CHART_ROOT: Path = ROOT / "charts"
-CHART_RENDER_SCRIPT: Path = CHART_ROOT / "render.py"
+
+# Path to the kustomize files
+KUSTOMIZE_ROOT: Path = ROOT / "kustomizes"
+
+# Path to the render tool, for Helm charts and kustomize directories
+RENDER_ROOT: Path = ROOT / "buildchain/render"
+RENDER_SCRIPTS: List[Path] = sorted(RENDER_ROOT.glob("*.py"))
 
 # }}}
 # Vagrant parameters {{{
@@ -120,15 +128,30 @@ GIT_REF = git_ref()
 # }}}
 # Skopeo default arguments {{{
 
-SKOPEO_COPY_DEFAULT_ARGS: List[str] = [
+_SKOPEO_COPY_ARGS: List[str] = [
     config.ExtCommand.SKOPEO.value,
     "--override-os",
     "linux",
     "--insecure-policy",
     "copy",
-    "--format",
-    "v2s2",
 ]
+
+SKOPEO_COPY_DEFAULT_ARGS: List[str] = [*_SKOPEO_COPY_ARGS, "--format", "v2s2"]
+
+# Built images are copied from the Docker daemon in the OCI format.
+SKOPEO_COPY_OCI_ARGS: List[str] = [*_SKOPEO_COPY_ARGS, "--format", "oci"]
+
+# Pulled images keep their upstream manifests and blobs, byte for byte.
+SKOPEO_COPY_RAW_ARGS: List[str] = [*_SKOPEO_COPY_ARGS, "--preserve-digests"]
+
+SKOPEO_INSPECT_RAW_ARGS: List[str] = [
+    config.ExtCommand.SKOPEO.value,
+    "inspect",
+    "--raw",
+]
+
+# The only platform the ISO ships images for.
+IMAGE_PLATFORM: Dict[str, str] = {"os": "linux", "architecture": "amd64"}
 
 # }}}
 # Alert tree definitions {{{
@@ -144,17 +167,20 @@ STORAGE_OPERATOR_SOURCES: FrozenSet[Path] = frozenset(
 )
 GO_SOURCES: FrozenSet[Path] = frozenset(filepath for filepath in ROOT.rglob("*.go"))
 
-STORAGE_OPERATOR_SDK_GENERATE_CMDS: List[List[str]] = [
+STORAGE_OPERATOR_GENERATE_CMDS: List[List[str]] = [
     [config.ExtCommand.MAKE.value, "generate"],
     [config.ExtCommand.MAKE.value, "manifests"],
 ]
-METALK8S_OPERATOR_SDK_GENERATE_CMDS: List[List[str]] = [
+METALK8S_OPERATOR_GENERATE_CMDS: List[List[str]] = [
     [config.ExtCommand.MAKE.value, "generate"],
     [config.ExtCommand.MAKE.value, "manifests"],
     [config.ExtCommand.MAKE.value, "metalk8s"],
 ]
 
-CHART_RENDER_CMD: str = f"tox -e chart-render -- --kube-version {versions.K8S_VERSION}"
+CHART_RENDER_CMD: str = (
+    f"tox -e chart-render -- helm --kube-version {versions.K8S_VERSION}"
+)
+KUSTOMIZE_RENDER_CMD: List[str] = ["tox", "-e", "chart-render", "--", "kustomize"]
 
 # For mypy, see `--no-implicit-reexport` documentation.
 __all__ = ["ROOT"]

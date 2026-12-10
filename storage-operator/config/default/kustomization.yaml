@@ -27,10 +27,9 @@ resources:
 #- ../prometheus
 # [METRICS] Expose the controller manager metrics service.
 - metrics_service.yaml
-# [NETWORK POLICY] Protect the /metrics endpoint and Webhook Server with NetworkPolicy.
-# Only Pod(s) running a namespace labeled with 'metrics: enabled' will be able to gather the metrics.
-# Only CR(s) which requires webhooks and are applied on namespaces labeled with 'webhooks: enabled' will
-# be able to communicate with the Webhook Server.
+# [NETWORK POLICY] Control ingress to metrics and webhook ports.
+# Allow metrics traffic from pods in namespaces labeled 'metrics: enabled'.
+# Allow webhook traffic from all sources.
 #- ../network-policy
 
 # Uncomment the patches line if you enable Metrics
@@ -86,7 +85,7 @@ patches:
 #         delimiter: '.'
 #         index: 0
 #         create: true
-#
+
 # - source:
 #     kind: Service
 #     version: v1
@@ -116,7 +115,7 @@ patches:
 #         delimiter: '.'
 #         index: 1
 #         create: true
-#
+
 # - source: # Uncomment the following block if you have any webhook
 #     kind: Service
 #     version: v1
@@ -153,7 +152,7 @@ patches:
 #         delimiter: '.'
 #         index: 1
 #         create: true
-#
+
 # - source: # Uncomment the following block if you have a ValidatingWebhook (--programmatic-validation)
 #     kind: Certificate
 #     group: cert-manager.io
@@ -184,7 +183,7 @@ patches:
 #         delimiter: '/'
 #         index: 1
 #         create: true
-#
+
 # - source: # Uncomment the following block if you have a DefaultingWebhook (--defaulting )
 #     kind: Certificate
 #     group: cert-manager.io
@@ -215,7 +214,7 @@ patches:
 #         delimiter: '/'
 #         index: 1
 #         create: true
-#
+
 # - source: # Uncomment the following block if you have a ConversionWebhook (--conversion)
 #     kind: Certificate
 #     group: cert-manager.io

@@ -1,0 +1,48 @@
+repo: github.com/scality/metalk8s/operator
+domain: metalk8s.scality.com
+
+kubebuilder_version: v4.16.0
+
+# Year in the license headers, instead of the current one
+copyright_year: 2026
+
+# Optional: pin versions. If absent, the script detects the latest
+# patch from the scaffold's go.mod and uses it, without writing it here.
+go_toolchain: go1.27.4
+k8s_libs: v0.36.5
+# Optional: pins applied on top of the scaffold, needed when k8s_libs
+# differs from it (v4.16.0 scaffolds v0.37, the bump is deferred).
+controller_runtime: v0.24.1
+controller_tools: v0.21.0
+golangci_lint: v2.14.0
+logtools: v0.11.0
+
+apis:
+  - version: v1alpha1
+    kind: ClusterConfig
+    namespaced: false
+  - version: v1alpha1
+    kind: VirtualIPPool
+    namespaced: true
+
+# Directories/files copied as-is from backup (purely custom, no scaffold equivalent).
+raw_copy:
+  - pkg
+  - version
+  - config/metalk8s
+  - api/v1alpha1/conditions.go
+  - api/v1alpha1/conditions_test.go
+  - api/v1alpha1/clusterconfig_types_test.go
+  - api/v1alpha1/virtualippool_types_test.go
+  - api/v1alpha1/v1alpha1_suite_test.go
+
+# Files/dirs to delete from the scaffold (not needed or incompatible).
+delete:
+  - AGENTS.md
+  - .devcontainer
+  - .github
+  - internal/controller/clusterconfig_controller_test.go
+  - internal/controller/virtualippool_controller_test.go
+
+extra_commands:
+  - ["make", "metalk8s"]

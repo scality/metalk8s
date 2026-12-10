@@ -2,6 +2,7 @@ package utils
 
 import (
 	"context"
+	"maps"
 	"reflect"
 
 	"github.com/go-logr/logr"
@@ -79,9 +80,7 @@ type ObjectHandler struct {
 // Initiate an ObjectHandler struct
 func NewObjectHandler(instance client.Object, client client.Client, scheme *runtime.Scheme, recorder record.EventRecorder, logger logr.Logger, component string, name string) *ObjectHandler {
 	labels := map[string]string{}
-	for k, v := range stdLabels {
-		labels[k] = v
-	}
+	maps.Copy(labels, stdLabels)
 	labels[labelComponentName] = component
 	labels[labelAppName] = name
 	labels[labelInstanceName] = instance.GetName()
@@ -205,9 +204,7 @@ func UpdateLabels(object metav1.Object, labels map[string]string) {
 		current = make(map[string]string)
 	}
 
-	for k, v := range labels {
-		current[k] = v
-	}
+	maps.Copy(current, labels)
 
 	object.SetLabels(current)
 }
@@ -219,9 +216,7 @@ func UpdateAnnotations(object metav1.Object, annotations map[string]string) {
 		current = make(map[string]string)
 	}
 
-	for k, v := range annotations {
-		current[k] = v
-	}
+	maps.Copy(current, annotations)
 
 	object.SetAnnotations(current)
 }
