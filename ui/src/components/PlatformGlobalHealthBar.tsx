@@ -1,7 +1,7 @@
 import { IconHelp, Loader, SmallerText, Stack, Text } from '@scality/core-ui';
 import { type Alert, Box, GlobalHealthBar as GlobalHealthBarRecharts, useMetricsTimeSpan } from '@scality/core-ui/dist/next';
 import { useIntl } from 'react-intl';
-import { useQuery } from 'react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
 import { highestAlertToStatus, useAlertLibrary, useHighestSeverityAlerts } from '../containers/AlertProvider';
 import { useStartingTimeStamp } from '../containers/StartTimeProvider';
@@ -20,7 +20,7 @@ const PlatformGlobalHealthBar = ({ title = 'Global Health' }: { title?: string }
   const { duration } = useMetricsTimeSpan();
   const { data: alerts, status: historyAlertStatus } = useQuery({
     ...getClusterAlertSegmentQuery(duration),
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
   });
   const platformHighestSeverityAlert = useHighestSeverityAlerts(alertsLibrary.getPlatformAlertSelectors());
   const platformStatus = highestAlertToStatus(platformHighestSeverityAlert);
@@ -51,7 +51,7 @@ const PlatformGlobalHealthBar = ({ title = 'Global Health' }: { title?: string }
         />
       </Stack>
 
-      {historyAlertStatus === 'loading' ? (
+      {historyAlertStatus === 'pending' ? (
         <Box ml={8} height={50}>
           <Loader size={'larger'} />
         </Box>

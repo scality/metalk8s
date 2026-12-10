@@ -6,7 +6,6 @@ import { ChartLegend } from '@scality/core-ui/dist/next';
 import { SmallerSecondaryText, Text } from '@scality/core-ui/dist/components/text/Text.component';
 import type { TooltipContentProps } from 'recharts';
 import { useIntl } from 'react-intl';
-import { isQueryIdle } from '../../services/queryStatus';
 
 // Simple base props for tooltip components
 export interface BaseQuantileTooltipProps {
@@ -166,9 +165,9 @@ export const QuantileNodeList: React.FC<{
   unitLabel: string;
   intl: any;
 }> = ({ queryResult, quantileName, nodeMapPerIp, valueBase, unitLabel, intl }) => {
-  const { isLoading, isSuccess, isError, data } = queryResult;
+  const { isPending, isSuccess, isError, data } = queryResult;
 
-  if (isLoading || isQueryIdle(queryResult)) {
+  if (isPending) {
     return <LoadingText>Loading...</LoadingText>;
   }
 

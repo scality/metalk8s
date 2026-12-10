@@ -2,7 +2,7 @@ import React from 'react';
 import { setupServer } from 'msw/node';
 import { rest } from 'msw';
 import { renderHook, waitFor } from '@testing-library/react';
-import { useQuery } from 'react-query';
+import { useQuery } from '@tanstack/react-query';
 import { getNodesCountQuery, getVolumesCountQuery } from './k8s';
 import { afterAll, beforeAll, jest } from '@jest/globals';
 import { TestQueryClientProvider } from '../../components/__TEST__/util';

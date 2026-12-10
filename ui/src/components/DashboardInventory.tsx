@@ -1,7 +1,7 @@
 import { Card, Icon, Loader, spacing, StatusWrapper } from '@scality/core-ui';
 import { fontSize, fontWeight } from '@scality/core-ui/dist/style/theme';
 import { useIntl } from 'react-intl';
-import { useQuery } from 'react-query';
+import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
 import { PageSubtitle } from '../components/style/CommonLayoutStyle';
 import { STATUS_CRITICAL, STATUS_WARNING } from '../constants';

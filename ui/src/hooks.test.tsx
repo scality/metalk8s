@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { onlineManager } from 'react-query';
+import { onlineManager } from '@tanstack/react-query';
 import { AllTheProviders } from './components/__TEST__/util';
 import { useSymetricalChartSeries } from './hooks';
 

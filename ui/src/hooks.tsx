@@ -4,8 +4,8 @@ import type { V1Node } from '@kubernetes/client-node';
 import type { Serie } from '@scality/core-ui/dist/next';
 import { useMetricsTimeSpan } from '@scality/core-ui/dist/next';
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { UseQueryOptions } from 'react-query';
-import { useQueries, useQuery } from 'react-query';
+import type { UseQueryOptions } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import {
   CHART_COLOR_VALUES,
@@ -22,7 +22,6 @@ import type { RootState } from './ducks/reducer';
 import { getVolumeListData } from './services/NodeVolumesUtils';
 import { filterAlerts, getHealthStatus } from './services/alertUtils';
 import { getNodesInterfacesString } from './services/graphUtils';
-import { isQueryIdle } from './services/queryStatus';
 import { useK8sApiConfig } from './services/k8s/api';
 import type { TimeSpanProps } from './services/platformlibrary/metrics';
 import type { PrometheusQueryResult } from './services/prometheus/api';
@@ -169,13 +168,13 @@ export const useChartSeries = ({
   const [series, setSeries] = useState<Serie[]>([]);
 
   startTimeRef.current = startingTimeISO;
-  const queries = useQueries(
-    getQueries({
+  const queries = useQueries({
+    queries: getQueries({
       startingTimeISO,
       currentTimeISO,
       frequency: interval,
     }),
-  );
+  });
   const isLoading = queries.some((query) => query.isLoading);
   const queriesData = queries
     .map((query) => {
@@ -228,25 +227,23 @@ export const useSymetricalChartSeries = ({
   }>({ above: [], below: [] });
 
   startTimeRef.current = startingTimeISO;
-  const aboveQueries = useQueries(
-    getAboveQueries({
+  const aboveQueries = useQueries({
+    queries: getAboveQueries({
       startingTimeISO,
       currentTimeISO,
       frequency: interval,
     }),
-  );
+  });
 
-  const belowQueries = useQueries(
-    getBelowQueries({
+  const belowQueries = useQueries({
+    queries: getBelowQueries({
       startingTimeISO,
       currentTimeISO,
       frequency: interval,
     }),
-  );
+  });
 
-  const isLoading =
-    aboveQueries.some((query) => query.isLoading || isQueryIdle(query)) ||
-    belowQueries.some((query) => query.isLoading || isQueryIdle(query));
+  const isLoading = aboveQueries.some((query) => query.isPending) || belowQueries.some((query) => query.isPending);
 
   const queriesAboveData = aboveQueries
     .map((query) => query.data)

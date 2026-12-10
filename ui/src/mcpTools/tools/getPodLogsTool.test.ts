@@ -1,4 +1,4 @@
-import { QueryClient } from 'react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { k8sApi } from '../../services/k8s/clients';
 import { DEFAULT_TAIL_LINES } from '../../services/k8s/logs';
 import type { ToolContext } from '../types';
@@ -15,7 +15,7 @@ const makeContext = (overrides: Partial<ToolContext> = {}): ToolContext =>
     getToken: jest.fn().mockResolvedValue('a-fresh-token'),
     userData: undefined,
     selfConfiguration: { url: '/api/kubernetes' },
-    queryClient: new QueryClient(),
+    queryClientV5: new QueryClient(),
     ...overrides,
   }) as ToolContext;
 

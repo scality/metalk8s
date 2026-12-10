@@ -22,7 +22,7 @@ class PrometheusFailure extends Error {
  * gets the prefixes or the matches.
  */
 const readMetadata = (context: ToolContext, url: string) =>
-  context.queryClient.fetchQuery({
+  context.queryClientV5.fetchQuery({
     queryKey: ['prometheusMetadata', url],
     queryFn: async () => {
       const token = await context.getToken();
@@ -35,9 +35,9 @@ const readMetadata = (context: ToolContext, url: string) =>
       return (response?.data ?? {}) as Metadata;
     },
     staleTime: METADATA_STALE_MS,
-    // cacheTime as long as staleTime: fetchQuery leaves no observer, so the default 5 minutes would
+    // gcTime as long as staleTime: fetchQuery leaves no observer, so the default 5 minutes would
     // drop the 2 MB before it ever goes stale and the next call would fetch it again.
-    cacheTime: METADATA_STALE_MS,
+    gcTime: METADATA_STALE_MS,
     retry: false,
   });
 

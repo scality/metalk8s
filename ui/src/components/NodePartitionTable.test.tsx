@@ -7,7 +7,7 @@ import { initialize as initializeProm } from '../services/prometheus/api';
 import { initialize as initializeLoki } from '../services/loki/api';
 import { mockOffsetSize } from '../tests/mocks/util';
 import { useAlerts } from '../containers/AlertProvider';
-import { onlineManager } from 'react-query';
+import { onlineManager } from '@tanstack/react-query';
 
 const server = setupServer(
   rest.get(`http://${FAKE_CONTROL_PLANE_IP}:8443/api/prometheus/api/v1/query_range`, (req, res, ctx) => {

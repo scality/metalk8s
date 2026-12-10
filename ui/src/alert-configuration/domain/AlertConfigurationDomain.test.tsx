@@ -1,5 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react';
-import { onlineManager } from 'react-query';
+import { onlineManager } from '@tanstack/react-query';
 import { TestQueryClientProvider } from '../../components/__TEST__/util';
 import { type IAlertConfigurationStore, useAlertConfiguration } from './AlertConfigurationDomain';
 

@@ -1,4 +1,4 @@
-import { useQuery } from 'react-query';
+import { useQuery } from '@tanstack/react-query';
 import { spacing } from '@scality/core-ui';
 
 import { Table } from '@scality/core-ui/dist/next';
@@ -83,7 +83,7 @@ const NodePartitionTable = ({ instanceIP }: { instanceIP: string }) => {
   const {
     data: nodeFSResult,
     isFetching,
-    isLoading,
+    isPending,
     error,
   } = useQuery({
     queryKey: ['nodeDevices', instanceIP],
@@ -115,7 +115,7 @@ const NodePartitionTable = ({ instanceIP }: { instanceIP: string }) => {
   return (
     <Table
       revealDroppedColumns
-      loading={isFetching || isLoading}
+      loading={isFetching || isPending}
       error={error}
       columns={columns}
       data={partitions}
