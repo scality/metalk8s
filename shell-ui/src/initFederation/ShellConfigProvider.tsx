@@ -2,7 +2,8 @@ import { ErrorPage500 } from '@scality/core-ui/dist/components/error-pages/Error
 import { Loader } from '@scality/core-ui/dist/components/loader/Loader.component';
 import { CoreUITheme, CoreUIThemeName } from '@scality/core-ui/dist/style/theme';
 import React, { createContext, useContext } from 'react';
-import { useQuery } from 'react-query';
+import { useQuery } from '@tanstack/react-query';
+import { type LoadStatus, toLoadStatus } from '../loadStatus';
 
 const ShellConfigContext = createContext(null);
 
@@ -71,7 +72,7 @@ export type ShellConfig = {
   config: ShellJSONFileConfig;
   favicon: Pick<ShellJSONFileConfig, 'favicon'>;
   themes: Themes;
-  status: 'idle' | 'loading' | 'success' | 'error';
+  status: LoadStatus;
 };
 
 export const useShellConfig = () => {
@@ -91,9 +92,9 @@ export const useShellConfig = () => {
 };
 
 export const ShellConfigProvider = ({ shellConfigUrl, children }) => {
-  const { data: config, status } = useQuery<ShellJSONFileConfig>(
-    'getShellJSONConfigFile',
-    async () => {
+  const query = useQuery<ShellJSONFileConfig>({
+    queryKey: ['getShellJSONConfigFile'],
+    queryFn: async () => {
       const r = await fetch(shellConfigUrl);
       if (r.ok) {
         return r.json();
@@ -101,10 +102,10 @@ export const ShellConfigProvider = ({ shellConfigUrl, children }) => {
         return Promise.reject();
       }
     },
-    {
-      refetchOnWindowFocus: false,
-    },
-  );
+    refetchOnWindowFocus: false,
+  });
+  const config = query.data;
+  const status = toLoadStatus(query);
 
   return (
     <ShellConfigContext.Provider
