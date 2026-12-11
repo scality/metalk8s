@@ -226,7 +226,7 @@ def grains_filter_by(
 
 
 @register("metalk8s.get_archives")
-def metalk8s_get_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, str]]:
+def metalk8s_get_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, Any]]:
     """Derive a map of MetalK8s archives from available pillar data.
 
     NOTE: Some archives names are "special" for playing with rendering in the
@@ -245,7 +245,7 @@ def metalk8s_get_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, str]]:
         },
     }
 
-    result = {}
+    result: Dict[str, Dict[str, Any]] = {}
     for idx, archive in enumerate(salt_mock._pillar["metalk8s"]["archives"]):
         # NOTE: assumption is made that the first archive in pillar will match the
         # current version - though it shouldn't affect the rendering logic.
@@ -256,21 +256,26 @@ def metalk8s_get_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, str]]:
             "archive": f"/srv/scality/metalk8s/archives/metalk8s-{version}.iso",
             "version": f"{version}",
             "name": "MetalK8s",
+            "oci": True,
         }
         if archive in special_archives:
             result[f"metalk8s-{version}"].update(special_archives[archive])
+        elif archive == "/legacy-archive.iso":
+            result[f"metalk8s-{version}"].update(
+                path=f"/srv/scality/metalk8s-{version}", archive=None, oci=False
+            )
 
     return result
 
 
 @register("metalk8s.get_mounted_archives")
-def metalk8s_get_mounted_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, str]]:
+def metalk8s_get_mounted_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, Any]]:
     """Return all configured archives, optionally with one extra.
 
     This is only used in `metalk8s.archives.unmounted`.
     """
-    archives: Dict[str, Dict[str, str]] = metalk8s_get_archives(salt_mock)
-    extra: Dict[str, str]
+    archives: Dict[str, Dict[str, Any]] = metalk8s_get_archives(salt_mock)
+    extra: Dict[str, Any]
     extra = salt_mock._pillar.get("__TEST_INTERNAL__", {}).get("extra_mounted_archive")
     if extra:
         return dict(archives, extra=extra)

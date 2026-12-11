@@ -19,6 +19,7 @@ import salt.loader
 import salt.template
 import salt.utils.args
 import salt.utils.files
+import salt.utils.versions
 from salt.utils.hashutils import get_hash
 
 log = logging.getLogger(__name__)
@@ -32,6 +33,10 @@ BOOTSTRAP_CONFIG = "/etc/metalk8s/bootstrap.yaml"
 # reads its own ISO from there too.
 ARCHIVES_DIR = "/srv/scality/metalk8s/archives"
 SOLUTIONS_DIR = "/srv/scality/metalk8s/solutions"
+# The registry node agent serves the ISOs of this version and later. Salt
+# mounts an older one alone, and nginx serves its images.
+REGISTRY_SERVED_SINCE = "136.0"
+LEGACY_MOUNT_PREFIX = "/srv/scality/metalk8s-"
 
 # The apiserver-proxy, reachable on every node, as used by the orchestrate
 # states that poll the apiserver's health endpoints.
@@ -289,13 +294,7 @@ def archive_info_from_product_txt(archive):
         )
     elif os.path.isfile(archive):
         info = archive_info_from_iso(archive)
-        info.update(
-            {
-                "iso": archive,
-                "archive": f"{ARCHIVES_DIR}/metalk8s-{info['version']}.iso",
-                "path": f"{SOLUTIONS_DIR}/metalk8s/{info['version']}",
-            }
-        )
+        info["iso"] = archive
     else:
         raise CommandExecutionError(
             f"Invalid archive path {archive}, should be an iso or a directory."
@@ -310,6 +309,25 @@ def archive_info_from_product_txt(archive):
         raise CommandExecutionError(
             f"Invalid archive '{archive}', 'VERSION' must be provided."
         )
+
+    info["oci"] = salt.utils.versions.compare(
+        info["version"], ">=", REGISTRY_SERVED_SINCE
+    )
+    if info["iso"]:
+        if info["oci"]:
+            info.update(
+                {
+                    "archive": f"{ARCHIVES_DIR}/metalk8s-{info['version']}.iso",
+                    "path": f"{SOLUTIONS_DIR}/metalk8s/{info['version']}",
+                }
+            )
+        else:
+            info.update(
+                {
+                    "archive": None,
+                    "path": f"{LEGACY_MOUNT_PREFIX}{info['version']}",
+                }
+            )
 
     return info
 
@@ -360,12 +378,14 @@ def archive_info_from_iso(path):
 
 
 def get_mounted_archives():
-    """List the MetalK8s ISOs mounted for the registry."""
+    """List the mounted MetalK8s ISOs, legacy ones included."""
     archives = {}
     active_mounts = __salt__["mount.active"]()
 
-    for mountpoint in active_mounts:
-        if not mountpoint.startswith(f"{SOLUTIONS_DIR}/metalk8s/"):
+    for mountpoint, mount_info in active_mounts.items():
+        if not mountpoint.startswith(
+            (f"{SOLUTIONS_DIR}/metalk8s/", LEGACY_MOUNT_PREFIX)
+        ):
             continue
 
         # Read the ISO through its mount point: the registry node agent sets
@@ -381,10 +401,14 @@ def get_mounted_archives():
             )
             continue
 
-        archive = f"{ARCHIVES_DIR}/metalk8s-{archive_info['version']}.iso"
-        archives[f"metalk8s-{archive_info['version']}"] = dict(
-            archive_info, iso=archive, archive=archive
-        )
+        if archive_info["oci"]:
+            archive = f"{ARCHIVES_DIR}/metalk8s-{archive_info['version']}.iso"
+            archive_info = dict(archive_info, iso=archive, archive=archive)
+        else:
+            # Salt mounts a legacy ISO itself, with autoclear: `mount` lists
+            # the ISO file.
+            archive_info = dict(archive_info, iso=mount_info["alt_device"])
+        archives[f"metalk8s-{archive_info['version']}"] = archive_info
     return archives
 
 
