@@ -881,10 +881,18 @@ def write_bootstrap_config(config):
 
 
 def configure_archive(archive, remove=False):
-    """Add (or remove) a MetalK8s archive in the bootstrap config file."""
+    """Add (or remove) a MetalK8s archive in the bootstrap config file.
+
+    An ISO the registry serves is not added: its SolutionArchive, which
+    `iso-manager.sh` creates, is its only record.
+    """
     if not remove:
         # raise if the archive does not exist or is invalid
-        archive_info_from_product_txt(archive)
+        info = archive_info_from_product_txt(archive)
+        if info["iso"] and info["oci"]:
+            msg = f"Archive '{archive}' is imported through its SolutionArchive"
+            log.info(msg)
+            return msg
 
     config = get_bootstrap_config()
 

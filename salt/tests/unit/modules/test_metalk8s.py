@@ -728,11 +728,12 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
         config=None,
         invalid_path=False,
         raises=False,
+        info=None,
     ):
         """
         Tests the return of `configure_archive` function
         """
-        info_mock = MagicMock()
+        info_mock = MagicMock(return_value=info or {"iso": archive, "oci": False})
         if invalid_path:
             info_mock.side_effect = CommandExecutionError("Invalid archive path")
 

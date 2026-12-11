@@ -692,6 +692,20 @@ configure_archive:
       archives:
         - /my/archive
     result: Archive '/my/archive' removed from bootstrap configuration
+  # 6. Ok - An ISO the registry serves is not added
+  - archive: /my/archive.iso
+    info:
+      iso: /my/archive.iso
+      oci: True
+    result: Archive '/my/archive.iso' is imported through its SolutionArchive
+  # 7. Ok - A directory is added, whatever its version
+  - archive: /my/archive
+    info:
+      iso: null
+      oci: True
+    config:
+      archives: []
+    result: Archive '/my/archive' added to bootstrap configuration
 
 backup_node:
   # 0. Ok - Backup succeed

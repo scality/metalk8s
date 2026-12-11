@@ -226,13 +226,20 @@ def grains_filter_by(
 
 
 @register("metalk8s.get_archives")
-def metalk8s_get_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, Any]]:
-    """Derive a map of MetalK8s archives from available pillar data.
+def metalk8s_get_archives(
+    salt_mock: SaltMock, archives: Optional[List[str]] = None
+) -> Dict[str, Dict[str, Any]]:
+    """Derive a map of MetalK8s archives from available pillar data, or of the
+    given ones, at versions after those.
 
     NOTE: Some archives names are "special" for playing with rendering in the
     `metalk8s.archives.[un]mounted` states. They should be used with care if
     testing other states.
     """
+    configured: List[str] = salt_mock._pillar["metalk8s"]["archives"]
+    listed: List[str] = archives or configured
+    offset = len(configured) if archives else 0
+
     current_version = salt_mock._pillar["metalk8s"]["cluster_version"]
     major_minor, _, patch_suffix = current_version.rpartition(".")
     patch, _, _ = patch_suffix.partition("-")
@@ -246,7 +253,7 @@ def metalk8s_get_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, Any]]:
     }
 
     result: Dict[str, Dict[str, Any]] = {}
-    for idx, archive in enumerate(salt_mock._pillar["metalk8s"]["archives"]):
+    for idx, archive in enumerate(listed, start=offset):
         # NOTE: assumption is made that the first archive in pillar will match the
         # current version - though it shouldn't affect the rendering logic.
         version = current_version if idx == 0 else f"{major_minor}.{int(patch) + idx}"

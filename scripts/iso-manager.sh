@@ -97,13 +97,57 @@ _remove_archives() {
     done
 }
 
+# The steps that need the Kubernetes API run on the salt-master: the minions
+# have no Kubernetes client.
+_salt_master_exec() {
+    "${EXEC_CONTAINER_COMMAND[@]}" "$(get_salt_container)" "$@"
+}
+
+# The arguments as a list of strings, for Jinja or the pillar
+_list() {
+    local item items=()
+    for item; do
+        items+=("'$item'")
+    done
+    local IFS=,
+    echo "[${items[*]}]"
+}
+
+# Versions of the ISOs the OCI registry serves among the archives given, for
+# the pillar of an orchestrate: the master cannot read the ISOs.
+_registry_versions() {
+    if ! (( $# )); then
+        echo "[]"
+        return
+    fi
+    $SALT_CALL --out txt slsutil.renderer default_renderer=jinja \
+        string="{{ salt.metalk8s.get_archives($(_list "$@")).values() | selectattr('iso') | selectattr('oci') | map(attribute='version') | list | tojson }}" \
+        | cut -d' ' -f2-
+}
+
 _configure_archives() {
-    # Mount archives
+    local versions
+    # Claim the ISOs to import first: a registry node agent deletes any
+    # archive copied to its archives directory that no NodeSolutionArchive
+    # claims
+    echo "Claiming archives..."
+    versions=$(_registry_versions "${ARCHIVES_ADD[@]}")
+    _salt_master_exec salt-run state.orchestrate \
+        metalk8s.orchestrate.archives.claimed \
+        saltenv="$SALTENV" \
+        pillar="{'orchestrate': {'versions': $versions}}" \
+        test="$DRY_RUN"
+    # Mount archives, and copy the ISOs to import
     echo "Mounting archives..."
     $SALT_CALL state.sls metalk8s.archives.mounted \
         saltenv="$SALTENV" test=$DRY_RUN \
+        pillar="{'metalk8s': {'import': $(_list "${ARCHIVES_ADD[@]}")}}" \
         --retcode-passthrough
     # Configure repos
+    # The minion's local mode lists the saltenvs of the archives the mount
+    # step found: list them again, now that the imported ISOs have their copy
+    $SALT_CALL state.sls metalk8s.salt.minion.local saltenv="$SALTENV" \
+        test="$DRY_RUN" --retcode-passthrough
     salt_envs=$(salt-call --out txt slsutil.renderer \
         string="{{ salt.metalk8s.get_archives().keys() | join(' ') }}" \
         | cut -d' ' -f2-)

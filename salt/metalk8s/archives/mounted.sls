@@ -8,7 +8,14 @@ include:
 {%- set staging_dir = "/srv/scality/metalk8s/.staging" %}
 {%- set agent_uid = 65532 %}
 
-{%- set archives = salt.metalk8s.get_archives().values() | selectattr("iso") | list %}
+{%- set archives = salt.metalk8s.get_archives() %}
+{#- `iso-manager.sh --add-archive` passes the ISOs it imports, once every
+    registry node agent claims them #}
+{%- set importing = pillar.metalk8s.get("import") %}
+{%- if importing %}
+  {%- do archives.update(salt.metalk8s.get_archives(importing)) %}
+{%- endif %}
+{%- set archives = archives.values() | selectattr("iso") | list %}
 
 {%- for archive in archives | selectattr("oci") %}
   {%- set staging = staging_dir ~ "/" ~ salt.file.basename(archive.archive) %}
