@@ -128,13 +128,47 @@ get_archives:
       - /my/path/iso
     result:
       metalk8s-2.5.0: *get_archives_infos_iso
+  # 12. Ok - Once ISOs are imported, a legacy ISO from the pillar is kept, and
+  #     an ISO the registry serves is ignored
+  - archives: null
+    pillar_archives:
+      - /my/legacy/iso
+      - /my/install/iso
+    files:
+      - /my/legacy/iso
+      - /my/install/iso
+    imported:
+      - /srv/scality/metalk8s/archives/metalk8s-2.6.0.iso
+    infos:
+      - &get_archives_infos_legacy
+        version: 2.4.0
+        name: MetalK8s
+        iso: /my/legacy/iso
+        archive: null
+        path: /srv/scality/metalk8s-2.4.0
+        oci: false
+      - version: 2.5.0
+        name: MetalK8s
+        iso: /my/install/iso
+        archive: /srv/scality/metalk8s/archives/metalk8s-2.5.0.iso
+        path: /srv/scality/metalk8s/solutions/metalk8s/2.5.0
+        oci: true
+      - *get_archives_infos_imported_2_6
+    read:
+      - /my/legacy/iso
+      - /my/install/iso
+      - /srv/scality/metalk8s/archives/metalk8s-2.6.0.iso
+    result:
+      metalk8s-2.4.0: *get_archives_infos_legacy
+      metalk8s-2.6.0: *get_archives_infos_imported_2_6
 
 get_mounted_archives:
   # 0. Nothing mounted at all
   - mounts: {}
     logs: []
     result: {}
-  # 1. Nothing mounted under /srv/scality/metalk8s/solutions/metalk8s/
+  # 1. Nothing mounted under /srv/scality/metalk8s/solutions/metalk8s/ or
+  #    /srv/scality/metalk8s-*
   - mounts:
       /mnt/example: &other_mnt
         alt_device: /example.iso
@@ -158,6 +192,7 @@ get_mounted_archives:
         info_ret:
           name: MetalK8s
           version: "123.0.0"
+          oci: True
           iso: null
           archive: null
           path: /srv/scality/metalk8s/solutions/metalk8s/123.0.0
@@ -166,6 +201,7 @@ get_mounted_archives:
       metalk8s-123.0.0:
         name: MetalK8s
         version: "123.0.0"
+        oci: True
         iso: /srv/scality/metalk8s/archives/metalk8s-123.0.0.iso
         archive: /srv/scality/metalk8s/archives/metalk8s-123.0.0.iso
         path: /srv/scality/metalk8s/solutions/metalk8s/123.0.0
@@ -176,6 +212,7 @@ get_mounted_archives:
         info_ret:
           name: MetalK8s
           version: "124.0.0"
+          oci: True
           iso: null
           archive: null
           path: /srv/scality/metalk8s/solutions/metalk8s/124.0.0
@@ -184,15 +221,37 @@ get_mounted_archives:
       metalk8s-124.0.0:
         name: MetalK8s
         version: "124.0.0"
+        oci: True
         iso: /srv/scality/metalk8s/archives/metalk8s-124.0.0.iso
         archive: /srv/scality/metalk8s/archives/metalk8s-124.0.0.iso
         path: /srv/scality/metalk8s/solutions/metalk8s/124.0.0
-  # 5. A little bit of everything
+  # 5. Legacy archive, on its own mount point
+  - mounts:
+      /srv/scality/metalk8s-134.0.5: &legacy_metalk8s_mnt
+        alt_device: /srv/scality/releases/metalk8s-134.0.5.iso
+        info_ret:
+          name: MetalK8s
+          version: "134.0.5"
+          oci: False
+          iso: null
+          archive: null
+          path: /srv/scality/metalk8s-134.0.5
+    logs: []
+    result:
+      metalk8s-134.0.5:
+        name: MetalK8s
+        version: "134.0.5"
+        oci: False
+        iso: /srv/scality/releases/metalk8s-134.0.5.iso
+        archive: null
+        path: /srv/scality/metalk8s-134.0.5
+  # 6. A little bit of everything
   - mounts:
       /mnt/example: *other_mnt
       /srv/scality/metalk8s/solutions/metalk8s/broken: *invalid_metalk8s_mnt
       /srv/scality/metalk8s/solutions/metalk8s/123.0.0: *valid_metalk8s_mnt
       /srv/scality/metalk8s/solutions/metalk8s/124.0.0: *agent_metalk8s_mnt
+      /srv/scality/metalk8s-134.0.5: *legacy_metalk8s_mnt
     logs:
     - level: INFO
       contains: >-
@@ -202,15 +261,24 @@ get_mounted_archives:
       metalk8s-123.0.0:
         name: MetalK8s
         version: "123.0.0"
+        oci: True
         iso: /srv/scality/metalk8s/archives/metalk8s-123.0.0.iso
         archive: /srv/scality/metalk8s/archives/metalk8s-123.0.0.iso
         path: /srv/scality/metalk8s/solutions/metalk8s/123.0.0
       metalk8s-124.0.0:
         name: MetalK8s
         version: "124.0.0"
+        oci: True
         iso: /srv/scality/metalk8s/archives/metalk8s-124.0.0.iso
         archive: /srv/scality/metalk8s/archives/metalk8s-124.0.0.iso
         path: /srv/scality/metalk8s/solutions/metalk8s/124.0.0
+      metalk8s-134.0.5:
+        name: MetalK8s
+        version: "134.0.5"
+        oci: False
+        iso: /srv/scality/releases/metalk8s-134.0.5.iso
+        archive: null
+        path: /srv/scality/metalk8s-134.0.5
 
 check_pillar_keys:
   - keys: "my-simple-key"
@@ -512,19 +580,33 @@ manage_static_pod_manifest:
       Failed to commit change: Could not copy!
 
 archive_info_from_product_txt:
-  # 0. Ok - A valid ISO archive
+  # 0. Ok - A valid ISO archive, served by the OCI registry
   - archive: /my/iso
     is_file: True
     info:
-      version: 2.8.0
+      version: 136.0.0
       name: MetalK8s
     result:
-      version: 2.8.0
+      version: 136.0.0
       name: MetalK8s
+      oci: True
       iso: /my/iso
-      archive: /srv/scality/metalk8s/archives/metalk8s-2.8.0.iso
-      path: /srv/scality/metalk8s/solutions/metalk8s/2.8.0
-  # 1. Ok - A valid directory archive
+      archive: /srv/scality/metalk8s/archives/metalk8s-136.0.0.iso
+      path: /srv/scality/metalk8s/solutions/metalk8s/136.0.0
+  # 1. Ok - A development build of the first version the OCI registry serves
+  - archive: /my/iso
+    is_file: True
+    info:
+      version: 136.0.0-dev
+      name: MetalK8s
+    result:
+      version: 136.0.0-dev
+      name: MetalK8s
+      oci: True
+      iso: /my/iso
+      archive: /srv/scality/metalk8s/archives/metalk8s-136.0.0-dev.iso
+      path: /srv/scality/metalk8s/solutions/metalk8s/136.0.0-dev
+  # 2. Ok - A valid directory archive
   - archive: /my/directory
     is_dir: True
     info:
@@ -533,15 +615,29 @@ archive_info_from_product_txt:
     result:
       version: 2.8.0
       name: MetalK8s
+      oci: False
       iso: null
       archive: null
       path: /my/directory
-  # 2. Nok - Invalid path
+  # 3. Ok - A valid legacy ISO archive, kept on its own mount point
+  - archive: /my/legacy.iso
+    is_file: True
+    info:
+      version: 134.0.5
+      name: MetalK8s
+    result:
+      version: 134.0.5
+      name: MetalK8s
+      oci: False
+      iso: /my/legacy.iso
+      archive: null
+      path: /srv/scality/metalk8s-134.0.5
+  # 4. Nok - Invalid path
   - archive: /my/invalid
     info: null
     raises: True
     result: Invalid archive path /my/invalid, should be an iso or a directory.
-  # 3. Nok - Invalid name
+  # 5. Nok - Invalid name
   - archive: /my/iso
     is_file: True
     info:
@@ -549,7 +645,7 @@ archive_info_from_product_txt:
       name: Other
     raises: True
     result: Invalid archive '/my/iso', 'NAME' should be 'MetalK8s', found 'Other'.
-  # 4. Nok - Empty version
+  # 6. Nok - Empty version
   - archive: /my/iso
     is_file: True
     info:

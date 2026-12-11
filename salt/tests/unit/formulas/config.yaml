@@ -283,6 +283,12 @@ metalk8s:
               archives:
                 - /srv/scality/releases/metalk8s-123.0.0.iso
                 - /directory-archive
+        "With an additional legacy archive":
+          pillar_overrides:
+            metalk8s:
+              archives:
+                - /srv/scality/releases/metalk8s-123.0.0.iso
+                - /legacy-archive.iso
         "Without any archives configured":
           pillar_overrides:
             metalk8s:

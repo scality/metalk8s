@@ -355,6 +355,7 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
         pillar_archives=None,
         imported=None,
         directories=None,
+        files=None,
         read=None,
     ):
         """
@@ -375,6 +376,7 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
 
         glob_mock = MagicMock(return_value=imported or [])
         isdir_mock = MagicMock(side_effect=lambda path: path in (directories or []))
+        isfile_mock = MagicMock(side_effect=lambda path: path in (files or []))
 
         with patch.object(
             metalk8s, "archive_info_from_product_txt", infos_mock
@@ -382,6 +384,8 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
             "glob.glob", glob_mock
         ), patch(
             "os.path.isdir", isdir_mock
+        ), patch(
+            "os.path.isfile", isfile_mock
         ):
             if raises:
                 self.assertRaisesRegex(

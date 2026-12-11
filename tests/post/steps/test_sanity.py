@@ -332,15 +332,14 @@ def check_metalk8s_archive_replicated(k8s_client, version):
 def check_metalk8s_iso_mounted(host, version):
     mountpoint = f"/srv/scality/metalk8s/solutions/metalk8s/{version}"
     archive = f"/srv/scality/metalk8s/archives/metalk8s-{version}.iso"
+    # ISOs older than 136.0 keep their legacy mount until they are removed
+    legacy = f"/srv/scality/metalk8s-{version}"
 
     with host.sudo():
         targets = host.check_output("findmnt --raw --noheadings --output TARGET")
-        legacy = [
-            target
-            for target in targets.splitlines()
-            if target.startswith("/srv/scality/metalk8s-")
-        ]
-        assert not legacy, f"the ISO is still mounted at {', '.join(legacy)}"
+        assert (
+            legacy not in targets.splitlines()
+        ), f"the ISO is still mounted at '{legacy}'"
 
         result = host.run(
             "findmnt --noheadings --output MAJ:MIN --mountpoint %s", mountpoint
