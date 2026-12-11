@@ -136,8 +136,10 @@ _configure_archives() {
     echo "Making new versions available"
     $SALT_CALL state.sls metalk8s.archives saltenv="$SALTENV" test="$DRY_RUN" \
         --retcode-passthrough
-    # Unmount
-    $SALT_CALL state.sls metalk8s.archives.unmounted test="$DRY_RUN" \
+    # Unmount, and release from the registry node agents
+    $SALT_CALL state.sls metalk8s.archives.unmounted \
+        pillar="{'metalk8s': {'api_server': {'kubeconfig': '/etc/kubernetes/admin.conf'}}}" \
+        test="$DRY_RUN" \
         --retcode-passthrough
 }
 
