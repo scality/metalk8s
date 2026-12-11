@@ -8,7 +8,9 @@ include:
 {%- set staging_dir = "/srv/scality/metalk8s/.staging" %}
 {%- set agent_uid = 65532 %}
 
-{%- for archive in salt.metalk8s.get_archives().values() | selectattr("iso") %}
+{%- set archives = salt.metalk8s.get_archives().values() | selectattr("iso") | list %}
+
+{%- for archive in archives | selectattr("oci") %}
   {%- set staging = staging_dir ~ "/" ~ salt.file.basename(archive.archive) %}
   {%- set solution_dir = salt.file.dirname(archive.path) %}
 
@@ -69,5 +71,32 @@ Mount '{{ archive.archive }}' at '{{ archive.path }}':
   - require:
     - file: Create the mount point for '{{ archive.archive }}'
     - cmd: Copy '{{ archive.iso }}' to '{{ archive.archive }}'
+
+{%- endfor %}
+
+{#- A legacy archive (134.0 and older) stays where its version expects it,
+    for its saltenv and for nginx to serve its images. No agent claims it, so
+    fstab mounts it again after a reboot. #}
+{%- for archive in archives | rejectattr("oci") %}
+
+Create archive mountpoint '{{ archive.path }}':
+  file.directory:
+  - name: {{ archive.path }}
+  - makedirs: true
+
+Mount '{{ archive.iso }}' at '{{ archive.path }}':
+  mount.mounted:
+  - name: {{ archive.path }}
+  - device: {{ archive.iso }}
+  - fstype: iso9660
+  - mkmnt: false
+  - opts:
+    - ro
+    - nofail
+  - persist: true
+  - match_on:
+    - name
+  - require:
+    - file: Create archive mountpoint '{{ archive.path }}'
 
 {%- endfor %}
