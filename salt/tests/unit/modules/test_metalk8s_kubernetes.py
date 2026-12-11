@@ -561,3 +561,34 @@ class Metalk8sKubernetesTestCase(TestCase, mixins.LoaderModuleMockMixin):
 
         with patch.object(metalk8s_kubernetes, "get_object", get_obj_mock):
             self.assertEqual(metalk8s_kubernetes.is_object_ready(**kwargs), not raises)
+
+    @parameterized.expand(
+        param.explicit(kwargs=test_case)
+        for test_case in YAML_TESTS_CASES["check_solution_archive_claimed"]
+    )
+    def test_check_solution_archive_claimed(self, obj, result, raises=False):
+        """
+        Tests the return of `check_solution_archive_claimed` function
+        """
+        get_obj_mock = MagicMock(return_value=obj)
+
+        with patch.object(metalk8s_kubernetes, "get_object", get_obj_mock):
+            if raises:
+                self.assertRaisesRegex(
+                    CommandExecutionError,
+                    result,
+                    metalk8s_kubernetes.check_solution_archive_claimed,
+                    "metalk8s-1.2.3",
+                )
+            else:
+                self.assertEqual(
+                    metalk8s_kubernetes.check_solution_archive_claimed(
+                        "metalk8s-1.2.3"
+                    ),
+                    result,
+                )
+            get_obj_mock.assert_called_once_with(
+                name="metalk8s-1.2.3",
+                kind="SolutionArchive",
+                apiVersion="metalk8s.scality.com/v1alpha1",
+            )

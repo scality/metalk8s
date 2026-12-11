@@ -34,6 +34,8 @@ BUILD_TIMESTAMP=2020-04-18T01:46:10Z
 BUILD_HOST=kw029-prod-metalk8s-backend-0-22391-14681
 """
 
+OCI_PRODUCT_TXT = PRODUCT_TXT + "REGISTRY=oci\n"
+
 
 class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
     """
@@ -280,9 +282,10 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
 
     @parameterized.expand(
         [
-            (PRODUCT_TXT, {"version": "2.5.0", "name": "MetalK8s"}),
+            (PRODUCT_TXT, {"version": "2.5.0", "name": "MetalK8s", "oci": False}),
+            (OCI_PRODUCT_TXT, {"version": "2.5.0", "name": "MetalK8s", "oci": True}),
             (None, 'Path /my/path/ has no "product.txt"', True),
-            ("Not a good product txt", {"version": None, "name": None}),
+            ("Not a good product txt", {"version": None, "name": None, "oci": False}),
         ]
     )
     def test_archive_info_from_tree(self, product, result, raises=False):
@@ -310,9 +313,10 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
 
     @parameterized.expand(
         [
-            (PRODUCT_TXT, {"version": "2.5.0", "name": "MetalK8s"}),
+            (PRODUCT_TXT, {"version": "2.5.0", "name": "MetalK8s", "oci": False}),
+            (OCI_PRODUCT_TXT, {"version": "2.5.0", "name": "MetalK8s", "oci": True}),
             (None, "Failed to run isoinfo: An error has occurred", True),
-            ("Not a good product txt", {"version": None, "name": None}),
+            ("Not a good product txt", {"version": None, "name": None, "oci": False}),
         ]
     )
     def test_archive_info_from_iso(self, product, result, raises=False):

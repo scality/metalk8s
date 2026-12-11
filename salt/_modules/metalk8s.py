@@ -32,6 +32,9 @@ BOOTSTRAP_CONFIG = "/etc/metalk8s/bootstrap.yaml"
 # reads its own ISO from there too.
 ARCHIVES_DIR = "/srv/scality/metalk8s/archives"
 SOLUTIONS_DIR = "/srv/scality/metalk8s/solutions"
+# A legacy archive, one with no `REGISTRY=oci` in its product.txt (134.0 and
+# older), is mounted by Salt alone, and nginx serves its images.
+LEGACY_MOUNT_PREFIX = "/srv/scality/metalk8s-"
 
 # The apiserver-proxy, reachable on every node, as used by the orchestrate
 # states that poll the apiserver's health endpoints.
@@ -260,13 +263,27 @@ def _get_archive_name(info):
     return match.group("name") if match else None
 
 
+def _get_archive_registry(info):
+    """Extract the registry serving the archive's images from info
+
+    Arguments:
+        info (str): content of metalk8s product.txt file
+    """
+    match = re.search(r"^REGISTRY=(?P<registry>.+)$", info, re.MULTILINE)
+    return match.group("registry") if match else None
+
+
 def _get_archive_info(info):
     """Extract archive information from info
 
     Arguments:
         info (str): content of metalk8s product.txt file
     """
-    return {"version": _get_archive_version(info), "name": _get_archive_name(info)}
+    return {
+        "version": _get_archive_version(info),
+        "name": _get_archive_name(info),
+        "oci": _get_archive_registry(info) == "oci",
+    }
 
 
 def archive_info_from_product_txt(archive):
@@ -289,13 +306,22 @@ def archive_info_from_product_txt(archive):
         )
     elif os.path.isfile(archive):
         info = archive_info_from_iso(archive)
-        info.update(
-            {
-                "iso": archive,
-                "archive": f"{ARCHIVES_DIR}/metalk8s-{info['version']}.iso",
-                "path": f"{SOLUTIONS_DIR}/metalk8s/{info['version']}",
-            }
-        )
+        if info["oci"]:
+            info.update(
+                {
+                    "iso": archive,
+                    "archive": f"{ARCHIVES_DIR}/metalk8s-{info['version']}.iso",
+                    "path": f"{SOLUTIONS_DIR}/metalk8s/{info['version']}",
+                }
+            )
+        else:
+            info.update(
+                {
+                    "iso": archive,
+                    "archive": None,
+                    "path": f"{LEGACY_MOUNT_PREFIX}{info['version']}",
+                }
+            )
     else:
         raise CommandExecutionError(
             f"Invalid archive path {archive}, should be an iso or a directory."
@@ -360,12 +386,14 @@ def archive_info_from_iso(path):
 
 
 def get_mounted_archives():
-    """List the MetalK8s ISOs mounted for the registry."""
+    """List the mounted MetalK8s ISOs, legacy ones included."""
     archives = {}
     active_mounts = __salt__["mount.active"]()
 
     for mountpoint, mount_info in active_mounts.items():
-        if not mountpoint.startswith(f"{SOLUTIONS_DIR}/metalk8s/"):
+        if not mountpoint.startswith(
+            (f"{SOLUTIONS_DIR}/metalk8s/", LEGACY_MOUNT_PREFIX)
+        ):
             continue
 
         archive = mount_info["alt_device"]

@@ -146,6 +146,10 @@ FILE_TREES: Tuple[helper.FileTree, ...] = (
                         "%Y-%m-%dT%H:%M:%SZ"
                     ),
                     "BUILD_HOST": socket.gethostname(),
+                    # This version runs from the registry node agent's mount
+                    # and pulls its images from the OCI registry. Salt mounts
+                    # an ISO without it the legacy way, for nginx to serve.
+                    "REGISTRY": "oci",
                 },
                 renderer=helper.Renderer.ENV,
                 file_dep=[versions.VERSION_FILE],
