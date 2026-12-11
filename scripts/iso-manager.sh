@@ -97,7 +97,33 @@ _remove_archives() {
     done
 }
 
+# The steps that need the Kubernetes API run on the salt-master: the minions
+# have no Kubernetes client.
+_salt_master_exec() {
+    "${EXEC_CONTAINER_COMMAND[@]}" "$(get_salt_container)" "$@"
+}
+
+# Versions of the ISOs the OCI registry serves, among the archives the Jinja
+# expression "$1" lists, for the pillar of an orchestrate: the master cannot
+# read the ISOs.
+_registry_versions() {
+    $SALT_CALL --out txt slsutil.renderer default_renderer=jinja \
+        string="{{ $1 | selectattr('oci') | map(attribute='version') | list | tojson }}" \
+        | cut -d' ' -f2-
+}
+
 _configure_archives() {
+    local versions
+    # Claim archives first: a registry node agent deletes any archive copied
+    # to its archives directory that no NodeSolutionArchive claims
+    echo "Claiming archives..."
+    versions=$(_registry_versions \
+        "salt.metalk8s.get_archives().values() | selectattr('iso')")
+    _salt_master_exec salt-run state.orchestrate \
+        metalk8s.orchestrate.archives.claimed \
+        saltenv="$SALTENV" \
+        pillar="{'orchestrate': {'versions': $versions}}" \
+        test="$DRY_RUN"
     # Mount archives
     echo "Mounting archives..."
     $SALT_CALL state.sls metalk8s.archives.mounted \
