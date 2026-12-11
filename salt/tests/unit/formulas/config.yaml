@@ -302,12 +302,29 @@ metalk8s:
     unmounted.sls:
       _cases:
         "Nothing to unmount (default)": {}
-        "One extra archive to unmount":
+        "One extra archive to release from the registry":
+          pillar_overrides:
+            __TEST_INTERNAL__:
+              extra_mounted_archive: &oci_extra_mounted_archive
+                path: /srv/scality/metalk8s/solutions/metalk8s/1.2.3
+                iso: /srv/scality/metalk8s/archives/metalk8s-1.2.3.iso
+                archive: /srv/scality/metalk8s/archives/metalk8s-1.2.3.iso
+                oci: True
+        "Dry-run, one extra archive to release from the registry":
+          pillar_overrides:
+            __TEST_INTERNAL__:
+              extra_mounted_archive: *oci_extra_mounted_archive
+          extra_context:
+            opts:
+              test: True
+        "One extra legacy archive to unmount":
           pillar_overrides:
             __TEST_INTERNAL__:
               extra_mounted_archive:
-                path: /srv/scality/extra
+                path: /srv/scality/metalk8s-1.2.3
                 iso: /extra.iso
+                archive: null
+                oci: False
 
   backup:
     deployed:
@@ -633,6 +650,16 @@ metalk8s:
             extra_context:
               opts:
                 test: True
+      unclaimed.sls:
+        _cases:
+          "One ISO to unclaim (default)":
+            mode: master
+            pillar_overrides: *orch_archives_pillar
+          "No ISO to unclaim":
+            mode: master
+            pillar_overrides:
+              orchestrate:
+                versions: []
 
     backup:
       files:

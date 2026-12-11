@@ -154,7 +154,16 @@ _configure_archives() {
     echo "Making new versions available"
     $SALT_CALL state.sls metalk8s.archives saltenv="$SALTENV" test="$DRY_RUN" \
         --retcode-passthrough
-    # Unmount
+    # Release the archives removed from the configuration from the registry
+    # node agents, then unmount them
+    versions=$(_registry_versions "salt.metalk8s.get_mounted_archives() \
+        | dictsort | rejectattr('0', 'in', salt.metalk8s.get_archives()) \
+        | map(attribute='1')")
+    _salt_master_exec salt-run state.orchestrate \
+        metalk8s.orchestrate.archives.unclaimed \
+        saltenv="$SALTENV" \
+        pillar="{'orchestrate': {'versions': $versions}}" \
+        test="$DRY_RUN"
     $SALT_CALL state.sls metalk8s.archives.unmounted test="$DRY_RUN" \
         --retcode-passthrough
 }
