@@ -1,6 +1,5 @@
 #!jinja | metalk8s_kubernetes
 {%- from "metalk8s/map.jinja" import repo with context %}
-{%- from "metalk8s/repo/macro.sls" import metalk8s_repository with context %}
 
 {#- The operator webhook rejects monitoring until the ServiceMonitor CRD is
     established. On a fresh cluster, prometheus-operator deploys it after this
@@ -10,6 +9,24 @@
         apiVersion='apiextensions.k8s.io/v1',
         name='servicemonitors.monitoring.coreos.com',
     ) %}
+
+{#- The API server does not know the SolutionArchive kind before chart.sls
+    deploys its CRD. On a fresh cluster, this is after this state is rendered. #}
+{%- set solutionarchive_crd_established = salt.metalk8s_kubernetes.is_object_ready(
+        kind='CustomResourceDefinition',
+        apiVersion='apiextensions.k8s.io/v1',
+        name='solutionarchives.metalk8s.scality.com',
+    ) %}
+{%- set version = saltenv | replace("metalk8s-", "", 1) %}
+{%- set solutionarchive = {} %}
+{%- if solutionarchive_crd_established %}
+  {%- set solutionarchive = salt.metalk8s_kubernetes.get_object(
+          kind='SolutionArchive',
+          apiVersion='metalk8s.scality.com/v1alpha1',
+          name='metalk8s-' ~ version,
+      ) or {} %}
+{%- endif %}
+{%- set solutionarchive_replicated = (solutionarchive.get('status') or {}).get('replicated', False) %}
 
 apiVersion: metalk8s.scality.com/v1alpha1
 kind: Registry
@@ -36,25 +53,21 @@ spec:
       effect: NoSchedule
       operator: Exists
   server:
-    image:
-      registry: {{ metalk8s_repository }}
     certificateIssuerRef:
       name: metalk8s-registry-ca
       kind: ClusterIssuer
   agent:
-    image:
-      registry: {{ metalk8s_repository }}
     certificateIssuerRef:
       name: metalk8s-registry-ca
       kind: ClusterIssuer
+    garbageCollector:
+      disable: {{ 'false' if solutionarchive_replicated else 'true' }}
     authentication:
       mtls:
         caSecretRef:
           name: metalk8s-registry-agent-auth-ca
           namespace: metalk8s-registry
   mirrorPropagation:
-    image:
-      registry: {{ metalk8s_repository }}
     tolerations:
       - key: node-role.kubernetes.io/master
         effect: NoSchedule
@@ -73,7 +86,8 @@ spec:
         operator: Exists
     enabled: true
     ignorePaths:
-      - {{ repo.registry_endpoint }} # This one is still handled by salt until the migration to the new registry is fully completed
+      # Salt keeps it for the Solutions served by the repositories Pod
+      - {{ repo.registry_endpoint }}
 {%- if servicemonitor_crd_established %}
   # Keep in sync with monitoring.sls
   monitoring:

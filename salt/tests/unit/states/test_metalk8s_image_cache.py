@@ -9,6 +9,7 @@ from _states import metalk8s_image_cache
 from tests.unit import mixins
 
 SOURCE = "/srv/scality/metalk8s/images/metalk8s-boot-cache-worker-1.0.0.tar"
+REFERENCE = "ghcr.io/scality/metalk8s/metalk8s-boot-cache-worker:1.0.0"
 
 
 class Metalk8sImageCacheTestCase(TestCase, mixins.LoaderModuleMockMixin):
@@ -31,7 +32,13 @@ class Metalk8sImageCacheTestCase(TestCase, mixins.LoaderModuleMockMixin):
         [
             ("defaults", {}, []),
             ("cache path", {"cache_path": "/cache"}, ["--cache-path", "/cache"]),
-            ("plain http", {"plain_http": True}, ["--plain-http"]),
+            ("CA file", {"ca_file": "/ca.crt"}, ["--ca-file", "/ca.crt"]),
+            ("mirror", {"mirror": "10.0.0.2:5000"}, ["--mirror", "10.0.0.2:5000"]),
+            (
+                "one mirror",
+                {"mirror": ["10.0.0.2:5000"]},
+                ["--mirror", "10.0.0.2:5000"],
+            ),
         ]
     )
     def test_command(self, _, kwargs, flags):
@@ -74,9 +81,17 @@ class Metalk8sImageCacheTestCase(TestCase, mixins.LoaderModuleMockMixin):
         self.assertIn("code 1", ret["comment"])
         self.assertIn("pull failed", ret["comment"])
 
-    def test_next_source_after_a_failure(self):
-        # The first endpoint is down, the second one answers.
-        run_all = MagicMock(
+    def test_pulled_through_a_mirror(self):
+        out = {"retcode": 0, "stdout": "extracted worker-1-0-0 into /x", "stderr": ""}
+        ret, _ = self._run(out, source_override=REFERENCE, mirror=["10.0.0.2:5000"])
+        self.assertTrue(ret["result"])
+        self.assertEqual(
+            ret["changes"], {"imported": REFERENCE, "mirror": "10.0.0.2:5000"}
+        )
+
+    def test_next_mirror_after_a_failure(self):
+        # The first registry node is down, the second one answers.
+        ret, run_all = self._run(
             side_effect=[
                 {"retcode": 1, "stdout": "", "stderr": "connection refused"},
                 {
@@ -84,28 +99,35 @@ class Metalk8sImageCacheTestCase(TestCase, mixins.LoaderModuleMockMixin):
                     "stdout": "extracted worker-1-0-0 into /x",
                     "stderr": "",
                 },
-            ]
+            ],
+            source_override=REFERENCE,
+            mirror=["10.0.0.2:5000", "10.0.0.3:5000"],
         )
-        with patch.dict(metalk8s_image_cache.__salt__, {"cmd.run_all": run_all}):
-            ret = metalk8s_image_cache.imported("worker-1-0-0", ["reg-a/w", "reg-b/w"])
         self.assertEqual(run_all.call_count, 2)
-        self.assertEqual(run_all.call_args.args[0][-1], "reg-b/w")
+        self.assertEqual(
+            run_all.call_args.args[0][-3:], ["--mirror", "10.0.0.3:5000", REFERENCE]
+        )
         self.assertTrue(ret["result"])
-        self.assertEqual(ret["changes"], {"imported": "reg-b/w"})
-        self.assertIn("reg-a/w", ret["comment"])
+        self.assertEqual(
+            ret["changes"], {"imported": REFERENCE, "mirror": "10.0.0.3:5000"}
+        )
+        self.assertIn("10.0.0.2:5000", ret["comment"])
 
-    def test_every_source_failed(self):
+    def test_every_mirror_failed(self):
         out = {"retcode": 1, "stdout": "", "stderr": "connection refused"}
-        run_all = MagicMock(return_value=out)
-        with patch.dict(metalk8s_image_cache.__salt__, {"cmd.run_all": run_all}):
-            ret = metalk8s_image_cache.imported("worker-1-0-0", ["reg-a/w", "reg-b/w"])
+        ret, _ = self._run(
+            out,
+            source_override=REFERENCE,
+            mirror=["10.0.0.2:5000", "10.0.0.3:5000"],
+        )
         self.assertFalse(ret["result"])
-        # Each endpoint tried is named, for whoever reads the failed deployment.
-        self.assertIn("reg-a/w", ret["comment"])
-        self.assertIn("reg-b/w", ret["comment"])
+        # Each registry node tried is named, for whoever reads the failed
+        # deployment.
+        self.assertIn("10.0.0.2:5000", ret["comment"])
+        self.assertIn("10.0.0.3:5000", ret["comment"])
 
     def test_no_source(self):
-        ret, run_all = self._run(source_override=[])
+        ret, run_all = self._run(source_override="")
         run_all.assert_not_called()
         self.assertFalse(ret["result"])
 
@@ -127,7 +149,10 @@ class Metalk8sImageCacheTestCase(TestCase, mixins.LoaderModuleMockMixin):
 
     def test_dry_run(self):
         with patch.dict(metalk8s_image_cache.__opts__, {"test": True}):
-            ret, run_all = self._run(plain_http=True)
+            ret, run_all = self._run(
+                ca_file="/ca.crt", mirror=["10.0.0.2:5000", "10.0.0.3:5000"]
+            )
         run_all.assert_not_called()
         self.assertIsNone(ret["result"])
-        self.assertIn("--plain-http", ret["comment"])
+        self.assertIn("--ca-file /ca.crt --mirror 10.0.0.2:5000", ret["comment"])
+        self.assertIn("--mirror 10.0.0.3:5000", ret["comment"])
