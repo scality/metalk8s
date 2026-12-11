@@ -302,12 +302,22 @@ metalk8s:
     unmounted.sls:
       _cases:
         "Nothing to unmount (default)": {}
-        "One extra archive to unmount":
+        "One extra archive the registry served, left to its agents":
           pillar_overrides:
             __TEST_INTERNAL__:
               extra_mounted_archive:
-                path: /srv/scality/extra
+                path: /srv/scality/metalk8s/solutions/metalk8s/1.2.3
+                iso: /srv/scality/metalk8s/archives/metalk8s-1.2.3.iso
+                archive: /srv/scality/metalk8s/archives/metalk8s-1.2.3.iso
+                oci: True
+        "One extra legacy archive to unmount":
+          pillar_overrides:
+            __TEST_INTERNAL__:
+              extra_mounted_archive:
+                path: /srv/scality/metalk8s-1.2.3
                 iso: /extra.iso
+                archive: null
+                oci: False
 
   backup:
     deployed:
@@ -634,6 +644,41 @@ metalk8s:
             extra_context:
               opts:
                 test: True
+      unclaimed.sls:
+        _cases:
+          "One ISO to unclaim, another Solution left alone (default)":
+            mode: master
+            pillar_overrides: *orch_archives_pillar
+            k8s_overrides:
+              add:
+                - &orch_archives_configured
+                  apiVersion: metalk8s.scality.com/v1alpha1
+                  kind: SolutionArchive
+                  metadata:
+                    name: metalk8s-136.0.0
+                  spec:
+                    name: metalk8s
+                    version: "136.0.0"
+                - apiVersion: metalk8s.scality.com/v1alpha1
+                  kind: SolutionArchive
+                  metadata:
+                    name: metalk8s-136.0.1
+                  spec:
+                    name: metalk8s
+                    version: "136.0.1"
+                - apiVersion: metalk8s.scality.com/v1alpha1
+                  kind: SolutionArchive
+                  metadata:
+                    name: example-solution-1.0.0
+                  spec:
+                    name: example-solution
+                    version: "1.0.0"
+          "No ISO to unclaim":
+            mode: master
+            pillar_overrides: *orch_archives_pillar
+            k8s_overrides:
+              add:
+                - *orch_archives_configured
 
     backup:
       files:

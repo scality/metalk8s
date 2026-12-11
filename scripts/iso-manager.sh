@@ -154,7 +154,16 @@ _configure_archives() {
     echo "Making new versions available"
     $SALT_CALL state.sls metalk8s.archives saltenv="$SALTENV" test="$DRY_RUN" \
         --retcode-passthrough
-    # Unmount
+    # Release the archives removed from the configuration from the registry
+    # node agents, which unmount them, then unmount the legacy ones. Directory
+    # archives count too: the bootstrap declares the SolutionArchive of its
+    # version all the same.
+    versions=$(_registry_versions "salt.metalk8s.get_archives().values()")
+    _salt_master_exec salt-run state.orchestrate \
+        metalk8s.orchestrate.archives.unclaimed \
+        saltenv="$SALTENV" \
+        pillar="{'orchestrate': {'versions': $versions}}" \
+        test="$DRY_RUN"
     $SALT_CALL state.sls metalk8s.archives.unmounted test="$DRY_RUN" \
         --retcode-passthrough
 }
