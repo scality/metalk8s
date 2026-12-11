@@ -274,6 +274,19 @@ metalk8s:
                             topologyKey: kubernetes.io/hostname
 
   archives:
+    claimed.sls:
+      _cases:
+        "Single MetalK8s archive (default)": {}
+        "With an additional legacy archive, left unclaimed":
+          pillar_overrides:
+            metalk8s:
+              archives:
+                - /srv/scality/releases/metalk8s-123.0.0.iso
+                - /legacy-archive.iso
+        "Without any archives configured":
+          pillar_overrides:
+            metalk8s:
+              archives: []
     mounted.sls:
       _cases:
         "Single MetalK8s archive (default)": {}

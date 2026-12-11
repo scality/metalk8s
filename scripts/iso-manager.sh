@@ -98,6 +98,14 @@ _remove_archives() {
 }
 
 _configure_archives() {
+    # Claim archives first: a registry node agent deletes any archive copied
+    # to its archives directory that no NodeSolutionArchive claims
+    echo "Claiming archives..."
+    $SALT_CALL state.sls metalk8s.archives.claimed \
+        saltenv="$SALTENV" \
+        pillar="{'metalk8s': {'api_server': {'kubeconfig': '/etc/kubernetes/admin.conf'}}}" \
+        test="$DRY_RUN" \
+        --retcode-passthrough
     # Mount archives
     echo "Mounting archives..."
     $SALT_CALL state.sls metalk8s.archives.mounted \
