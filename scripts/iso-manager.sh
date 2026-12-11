@@ -14,7 +14,7 @@ _usage() {
     echo "iso-manager.sh [options]"
     echo "Options:"
     echo "-a/--add-archive <archive path>:     Path to an archive folder or ISO to add"
-    echo "-r/--rm-archive <archive path>:      Path to an archive folder or ISO to remove"
+    echo "-r/--rm-archive <archive path>:      Path or version of an archive folder or ISO to remove"
     echo "-l/--log-file <logfile_path>:        Path to log file"
     echo "-v/--verbose:                        Run in verbose mode"
     echo "-d/--dry-run:                        Run actions in dry run mode"
@@ -30,7 +30,12 @@ while (( "$#" )); do
       shift 2
       ;;
     -r|--rm-archive)
-      ARCHIVES_RM+=("$(readlink -f "$2")")
+      # A version is no path: keep it as it is
+      if [[ -e $2 || $2 == */* ]]; then
+        ARCHIVES_RM+=("$(readlink -f "$2")")
+      else
+        ARCHIVES_RM+=("$2")
+      fi
       shift 2
       ;;
     -d|--dry-run)
@@ -125,6 +130,15 @@ _registry_versions() {
         | cut -d' ' -f2-
 }
 
+# Versions of the archives to remove, for the pillar of an orchestrate. An
+# archive given by version, or that cannot be read, gives its value as it is:
+# a SolutionArchive may be left for a version whose ISO was never copied.
+_removed_versions() {
+    $SALT_CALL --out txt slsutil.renderer default_renderer=jinja \
+        string="[{% for archive in $(_list "$@") %}{{ (salt.metalk8s.find_archive(archive) or {'version': archive}).version | tojson }}{{ ',' if not loop.last }}{% endfor %}]" \
+        | cut -d' ' -f2-
+}
+
 _configure_archives() {
     local versions
     # Claim the ISOs to import first: a registry node agent deletes any
@@ -143,9 +157,20 @@ _configure_archives() {
         saltenv="$SALTENV" test=$DRY_RUN \
         pillar="{'metalk8s': {'import': $(_list "${ARCHIVES_ADD[@]}")}}" \
         --retcode-passthrough
+    # Release the removed archives the OCI registry serves from the registry
+    # node agents, which unmount them and delete their copy, before the next
+    # steps drop them from the configuration
+    echo "Releasing archives..."
+    versions=$(_removed_versions "${ARCHIVES_RM[@]}")
+    _salt_master_exec salt-run state.orchestrate \
+        metalk8s.orchestrate.archives.unclaimed \
+        saltenv="$SALTENV" \
+        pillar="{'orchestrate': {'versions': $versions}}" \
+        test="$DRY_RUN"
     # Configure repos
     # The minion's local mode lists the saltenvs of the archives the mount
     # step found: list them again, now that the imported ISOs have their copy
+    # and the released ones have none
     $SALT_CALL state.sls metalk8s.salt.minion.local saltenv="$SALTENV" \
         test="$DRY_RUN" --retcode-passthrough
     salt_envs=$(salt-call --out txt slsutil.renderer \
@@ -172,7 +197,7 @@ _configure_archives() {
     echo "Making new versions available"
     $SALT_CALL state.sls metalk8s.archives saltenv="$SALTENV" test="$DRY_RUN" \
         --retcode-passthrough
-    # Unmount
+    # Unmount the legacy archives removed
     $SALT_CALL state.sls metalk8s.archives.unmounted test="$DRY_RUN" \
         --retcode-passthrough
 }

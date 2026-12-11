@@ -880,11 +880,33 @@ def write_bootstrap_config(config):
         raise CommandExecutionError(message=msg) from exc
 
 
+def find_archive(archive):
+    """Find a MetalK8s archive by path, or by version among the archives of
+    the cluster.
+
+    Return None if no archive is found, or if it cannot be read.
+
+    CLI Examples:
+
+    .. code-block:: bash
+
+        salt-call metalk8s.find_archive /path/to/metalk8s.iso
+        salt-call metalk8s.find_archive 136.0.0
+    """
+    if os.path.exists(archive):
+        try:
+            return archive_info_from_product_txt(archive)
+        except CommandExecutionError:
+            return None
+    return get_archives().get(f"metalk8s-{archive}")
+
+
 def configure_archive(archive, remove=False):
     """Add (or remove) a MetalK8s archive in the bootstrap config file.
 
     An ISO the registry serves is not added: its SolutionArchive, which
-    `iso-manager.sh` creates, is its only record.
+    `iso-manager.sh` creates, is its only record. An archive to remove can be
+    given by version.
     """
     if not remove:
         # raise if the archive does not exist or is invalid
@@ -897,10 +919,14 @@ def configure_archive(archive, remove=False):
     config = get_bootstrap_config()
 
     if remove:
-        try:
-            config["archives"].remove(archive)
+        entry = archive
+        if entry not in config["archives"]:
+            info = find_archive(archive) or {}
+            entry = info.get("iso") or info.get("path")
+        if entry in config["archives"]:
+            config["archives"].remove(entry)
             msg = "removed from bootstrap configuration"
-        except ValueError:
+        else:
             msg = "already absent in bootstrap configuration"
     else:
         if archive in config["archives"]:

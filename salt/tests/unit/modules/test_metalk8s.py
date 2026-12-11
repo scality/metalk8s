@@ -729,6 +729,7 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
         invalid_path=False,
         raises=False,
         info=None,
+        found=None,
     ):
         """
         Tests the return of `configure_archive` function
@@ -739,6 +740,7 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
 
         module_mocks = {
             "archive_info_from_product_txt": info_mock,
+            "find_archive": MagicMock(return_value=found),
             "get_bootstrap_config": MagicMock(return_value=config),
             "write_bootstrap_config": MagicMock(),
         }
@@ -756,6 +758,27 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
                 self.assertEqual(
                     metalk8s.configure_archive(archive, remove=remove), result
                 )
+
+    @utils.parameterized_from_cases(YAML_TESTS_CASES["find_archive"])
+    def test_find_archive(
+        self, archive, result, exists=False, invalid=False, info=None, archives=None
+    ):
+        """
+        Tests the return of `find_archive` function
+        """
+        info_mock = MagicMock(return_value=info)
+        if invalid:
+            info_mock.side_effect = CommandExecutionError("Invalid archive path")
+
+        module_mocks = {
+            "archive_info_from_product_txt": info_mock,
+            "get_archives": MagicMock(return_value=archives or {}),
+        }
+
+        with patch.multiple(metalk8s, **module_mocks), patch(
+            "os.path.exists", MagicMock(return_value=exists)
+        ):
+            self.assertEqual(metalk8s.find_archive(archive), result)
 
     @parameterized.expand(
         [param(), param(True, "Failed to write bootstrap config file")]

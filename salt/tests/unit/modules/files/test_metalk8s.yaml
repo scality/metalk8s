@@ -706,6 +706,60 @@ configure_archive:
     config:
       archives: []
     result: Archive '/my/archive' added to bootstrap configuration
+  # 8. Ok - Remove a legacy ISO by version
+  - archive: 2.4.0
+    remove: True
+    found:
+      iso: /my/legacy/iso
+      path: /srv/scality/metalk8s-2.4.0
+    config:
+      archives:
+        - /my/legacy/iso
+    result: Archive '2.4.0' removed from bootstrap configuration
+  # 9. Ok - Remove a directory by version
+  - archive: 2.4.0
+    remove: True
+    found:
+      iso: null
+      path: /my/archive
+    config:
+      archives:
+        - /my/archive
+    result: Archive '2.4.0' removed from bootstrap configuration
+  # 10. Ok - Remove by version an imported ISO, not in the configuration
+  - archive: 2.5.0
+    remove: True
+    found:
+      iso: /srv/scality/metalk8s/archives/metalk8s-2.5.0.iso
+      path: /srv/scality/metalk8s/solutions/metalk8s/2.5.0
+    config:
+      archives:
+        - /my/archive
+    result: Archive '2.5.0' already absent in bootstrap configuration
+
+find_archive:
+  # 0. Ok - An archive by path
+  - archive: /my/archive
+    exists: True
+    info: &find_archive_info
+      version: 2.5.0
+      iso: /my/archive
+    result: *find_archive_info
+  # 1. Ok - An archive that cannot be read
+  - archive: /my/archive
+    exists: True
+    invalid: True
+    result: null
+  # 2. Ok - An archive by version
+  - archive: 2.5.0
+    archives:
+      metalk8s-2.5.0: *find_archive_info
+    result: *find_archive_info
+  # 3. Ok - No archive of that version
+  - archive: 2.6.0
+    archives:
+      metalk8s-2.5.0: *find_archive_info
+    result: null
 
 backup_node:
   # 0. Ok - Backup succeed
