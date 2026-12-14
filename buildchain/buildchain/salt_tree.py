@@ -784,6 +784,7 @@ SALT_FILES: Tuple[Union[Path, targets.AtomicTarget], ...] = (
     Path("salt/metalk8s/volumes/files/metalk8s-sparse-volume@.service"),
     Path("salt/metalk8s/volumes/files/sparse_volume_cleanup.py"),
     Path("salt/_auth/kubernetes_rbac.py"),
+    Path("salt/_beacons/cert_info.py"),
     Path("salt/_beacons/metalk8s_kubeconfig_info.py"),
     Path("salt/_modules/containerd.py"),
     Path("salt/_modules/cri.py"),
