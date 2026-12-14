@@ -1,9 +1,9 @@
 pytest ~= 9.0.3
 pytest-cov ~= 7.1.0
-salt == 3006.31
+salt == 3008.6
 mock ~= 5.2.0
 parameterized ~= 0.9.0
-etcd3gw ~= 2.6.0
-kubernetes ~= 33.1.0
+etcd3gw ~= 2.8.0
+kubernetes ~= 36.0.0
 pyfakefs ~= 6.2.0
 psutil ~= 7.2.2

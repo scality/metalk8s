@@ -24,7 +24,7 @@ RUN curl -fsSL https://github.com/saltstack/salt-install-guide/releases/latest/d
  # as soon as upstream pip changes the internals that patch relies on (pip
  # 26.2 did, and broke this build). The bundled pip installs the packages
  # below just fine.
- && salt-pip install --no-cache-dir "etcd3gw ~= 2.6.0" "kubernetes ~= 33.1.0" \
+ && salt-pip install --no-cache-dir "etcd3gw ~= 2.8.0" "kubernetes ~= 36.0.0" \
  && microdnf clean all
 
 # Set up locale
