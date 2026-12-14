@@ -12,6 +12,11 @@ __virtualname__ = "kubernetes"
 # roster only has to reference a stable, well-known location.
 PREFLIGHT_PATH = Path("/etc/salt/ssh-preflight.sh")
 
+# Directory where the pre-flight script links `python3` to Python 3.12. The
+# thin from the Salt 3008 onedir needs Python >= 3.10, and `python3` is 3.9 on
+# Rocky 9. Keep in sync with `SALT_SSH_BIN_DIR` in the pre-flight script.
+SALT_SSH_BIN_DIR = "/var/lib/metalk8s/salt-ssh/bin"
+
 
 def __virtual__():
     return __virtualname__
@@ -68,5 +73,7 @@ def targets(tgt, tgt_type="glob", **_kwargs):
                 # script so it mirrors the per-target `sudo` flag instead of
                 # probing the runtime UID itself.
                 target["ssh_pre_flight_args"] = "sudo" if use_sudo else ""
+                # The salt-ssh shim picks the first `python3` in `PATH`.
+                target["set_path"] = f"{SALT_SSH_BIN_DIR}:$PATH"
             targets[node_name] = target
     return targets
