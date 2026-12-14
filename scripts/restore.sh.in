@@ -127,7 +127,7 @@ restore_metalk8s_conf() {
 
     local -r bootstrap_id=$(
         ${SALT_CALL} --local --out txt grains.get id \
-        | awk '/^local\: /{ print $2 }'
+        | awk '/^local: /{ print $2 }'
     )
 
     "$SALT_CALL" --local --retcode-passthrough state.single file.serialize \
@@ -155,7 +155,7 @@ restore_cas() {
 configure_salt_master() {
     local -r control_plane_ip=$(
         ${SALT_CALL} --local grains.get metalk8s:control_plane_ip --out txt \
-        | awk '/^local\: /{ print $2 }'
+        | awk '/^local: /{ print $2 }'
     )
 
     pillar=(
@@ -188,7 +188,7 @@ configure_salt_master() {
 
     local -r bootstrap_id=$(
         ${SALT_CALL} --local --out txt grains.get id \
-        | awk '/^local\: /{ print $2 }'
+        | awk '/^local: /{ print $2 }'
     )
 
     "${SALT_MASTER_CALL[@]}" salt-run --state-output=mixed state.orchestrate \
@@ -238,7 +238,7 @@ mark_control_plane() {
 
     local -r bootstrap_id=$(
         ${SALT_CALL} --local --out txt grains.get id \
-        | awk '/^local\: /{ print $2 }'
+        | awk '/^local: /{ print $2 }'
     )
     "${SALT_MASTER_CALL[@]}" salt-run --state-output=mixed state.orchestrate \
         metalk8s.kubernetes.mark-control-plane.deployed \
@@ -253,7 +253,7 @@ reconfigure_nodes() {
     local -r non_bootstrap=$(
         ${SALT_CALL} --out=txt slsutil.renderer \
         string="{{ pillar.metalk8s.nodes.keys() | difference(salt.metalk8s.minions_by_role('bootstrap')) | join(',') }}" \
-        | awk '/^local\: /{ print $2 }'
+        | awk '/^local: /{ print $2 }'
     )
 
     "${SALT_MASTER_CALL[@]}" salt-run saltutil.sync_roster \
@@ -290,7 +290,7 @@ highstate_bootstrap() {
     SALT_MASTER_CALL=("${EXEC_CONTAINER_COMMAND[@]}" "$(get_salt_container)")
     local -r bootstrap_id=$(
         ${SALT_CALL} --local --out txt grains.get id \
-        | awk '/^local\: /{ print $2 }'
+        | awk '/^local: /{ print $2 }'
     )
 
     "${SALT_CALL}" --retcode-passthrough --state-output=mixed state.sls \

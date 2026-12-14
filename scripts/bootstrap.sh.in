@@ -67,7 +67,7 @@ declare -a PACKAGES=(
 orchestrate_bootstrap() {
     local -r control_plane_ip=$(
         $SALT_CALL --local grains.get metalk8s:control_plane_ip --out txt \
-        | awk '/^local\: /{ print $2 }'
+        | awk '/^local: /{ print $2 }'
     )
 
     pillar=(
@@ -110,7 +110,7 @@ orchestrate_bootstrap() {
 
     local -r bootstrap_id=$(
         $SALT_CALL --local --out txt grains.get id \
-        | awk '/^local\: /{ print $2 }'
+        | awk '/^local: /{ print $2 }'
     )
 
     pillar=(
