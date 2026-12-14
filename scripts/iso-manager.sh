@@ -157,6 +157,12 @@ _configure_archives() {
         saltenv="$SALTENV" test=$DRY_RUN \
         pillar="{'metalk8s': {'import': $(_list "${ARCHIVES_ADD[@]}")}}" \
         --retcode-passthrough
+    echo "Waiting for the registry to serve archives..."
+    _salt_master_exec salt-run state.orchestrate \
+        metalk8s.orchestrate.archives.served \
+        saltenv="$SALTENV" \
+        pillar="{'orchestrate': {'versions': $versions}}" \
+        test="$DRY_RUN"
     # Release the removed archives the OCI registry serves from the registry
     # node agents, which unmount them and delete their copy, before the next
     # steps drop them from the configuration
