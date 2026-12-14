@@ -15,7 +15,8 @@
 /tools/                 @scality/platform-dev
 
 # UI
-/biome.jsonc            @scality/ui
-/images/metalk8s-ui/    @scality/ui
-/shell-ui/              @scality/ui
-/ui/                    @scality/ui
+/biome.jsonc                        @scality/ui
+/images/metalk8s-ui/                @scality/ui
+/shell-ui/                          @scality/ui
+/ui/                                @scality/ui
+/tools/crd-client-generator-js/     @scality/ui
