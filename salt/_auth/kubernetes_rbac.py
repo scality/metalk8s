@@ -63,12 +63,13 @@ def _check_auth_args(f):
 
 
 def _patch_kubeconfig(kubeconfig, username, token):
+    # Keep the "Bearer" prefix in the value: kubernetes client 36 reads the key
+    # under its `authorization` alias but ignores the prefix stored there, and
+    # sends the request as anonymous (fixed upstream in 37).
     kubeconfig.api_key = {
-        "authorization": token,
+        "authorization": f"Bearer {token}",
     }
-    kubeconfig.api_key_prefix = {
-        "authorization": "Bearer",
-    }
+    kubeconfig.api_key_prefix = {}
     kubeconfig.username = username
     kubeconfig.cert_file = None
     kubeconfig.key_file = None
