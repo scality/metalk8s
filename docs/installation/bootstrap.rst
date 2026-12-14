@@ -198,6 +198,11 @@ the bootstrap script is executed, it copies each ISO to
 registry node agent mounts it again. Keep the ISO files at the paths listed
 here after the installation: MetalK8s still reads them.
 
+List only the ISO of the version you install. The bootstrap declares only that
+ISO to the registry, and the registry deletes the copy the bootstrap makes of
+any other. Add other versions after the bootstrap with the ``iso-manager.sh``
+script, as described in :doc:`/operation/upgrade`.
+
 The ``addons`` field can be omitted if you do not have any specific addons
 to configure.
 
