@@ -129,6 +129,12 @@ _configure_archives() {
     $SALT_CALL state.sls metalk8s.archives.mounted \
         saltenv="$SALTENV" test=$DRY_RUN \
         --retcode-passthrough
+    echo "Waiting for the registry to serve archives..."
+    _salt_master_exec salt-run state.orchestrate \
+        metalk8s.orchestrate.archives.served \
+        saltenv="$SALTENV" \
+        pillar="{'orchestrate': {'versions': $versions}}" \
+        test="$DRY_RUN"
     # Configure repos
     salt_envs=$(salt-call --out txt slsutil.renderer \
         string="{{ salt.metalk8s.get_archives().keys() | join(' ') }}" \

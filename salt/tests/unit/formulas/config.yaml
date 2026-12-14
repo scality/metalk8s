@@ -650,6 +650,21 @@ metalk8s:
             extra_context:
               opts:
                 test: True
+      served.sls:
+        _cases:
+          "One ISO to wait for (default)":
+            mode: master
+            pillar_overrides: *orch_archives_pillar
+          "No ISO to wait for":
+            mode: master
+            pillar_overrides:
+              orchestrate:
+                versions: []
+          "Dry-run, nothing to wait for":
+            pillar_overrides: *orch_archives_pillar
+            extra_context:
+              opts:
+                test: True
       unclaimed.sls:
         _cases:
           "One ISO to unclaim (default)":
