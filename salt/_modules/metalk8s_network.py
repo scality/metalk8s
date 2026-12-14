@@ -7,6 +7,7 @@ import logging
 import psutil  # pylint: disable=3rd-party-module-not-gated
 
 from salt.exceptions import CommandExecutionError
+import salt.utils.data
 
 K8S_CLUSTER_ADDRESS_NUMBER = 0
 OIDC_ADDRESS_NUMBER = 6
@@ -279,21 +280,23 @@ def routes():
     return ret
 
 
+def _pillar_get(key, default=""):
+    # Salt 3008 masks `pillar.get` results outside of template rendering
+    # (CLI, salt-api, runners), so read `__pillar__` directly instead.
+    return salt.utils.data.traverse_dict_and_list(__pillar__, key, default)
+
+
 def get_control_plane_ingress_ip():
-    return __salt__["pillar.get"](
-        "metalk8s:cluster_config:status:controlPlane:ingress:ip"
-    )
+    return _pillar_get("metalk8s:cluster_config:status:controlPlane:ingress:ip")
 
 
 def get_control_plane_ingress_endpoint():
-    return __salt__["pillar.get"](
-        "metalk8s:cluster_config:status:controlPlane:ingress:endpoint"
-    )
+    return _pillar_get("metalk8s:cluster_config:status:controlPlane:ingress:endpoint")
 
 
 def get_portmap_ips(as_cidr=False):
     result = set()
-    portmap_cidrs = __salt__["pillar.get"]("networks:portmap:cidr")
+    portmap_cidrs = _pillar_get("networks:portmap:cidr")
 
     if portmap_cidrs:
         if not isinstance(portmap_cidrs, list):
@@ -305,14 +308,12 @@ def get_portmap_ips(as_cidr=False):
                 result.update(__salt__["network.ip_addrs"](cidr=cidr))
     else:
         if as_cidr:
-            result = set(__salt__["pillar.get"]("networks:workload_plane:cidr"))
+            result = set(_pillar_get("networks:workload_plane:cidr"))
         else:
             result = {__grains__["metalk8s"]["workload_plane_ip"]}
 
     # Add potentials VIPs configured by the MetalK8s Operator
-    vip_pools = __salt__["pillar.get"](
-        "metalk8s:cluster_config:spec:workloadPlane:virtualIPPools"
-    )
+    vip_pools = _pillar_get("metalk8s:cluster_config:spec:workloadPlane:virtualIPPools")
     if vip_pools:
         for _, pool in vip_pools.items():
             if as_cidr:
@@ -330,14 +331,14 @@ def get_portmap_ips(as_cidr=False):
 
 def get_nodeport_cidrs():
     result = set()
-    nodeport_cidrs = __salt__["pillar.get"]("networks:nodeport:cidr")
+    nodeport_cidrs = _pillar_get("networks:nodeport:cidr")
 
     if nodeport_cidrs:
         if not isinstance(nodeport_cidrs, list):
             nodeport_cidrs = [nodeport_cidrs]
         result = set(nodeport_cidrs)
     else:
-        result = set(__salt__["pillar.get"]("networks:workload_plane:cidr"))
+        result = set(_pillar_get("networks:workload_plane:cidr"))
 
     result.add("127.0.0.1/32")
 

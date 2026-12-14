@@ -379,7 +379,7 @@ class Metalk8sNetworkTestCase(TestCase, mixins.LoaderModuleMockMixin):
         Tests the return of `get_control_plane_ingress_ip` function
         """
         pillar_get = MagicMock(return_value=result)
-        with patch.dict(metalk8s_network.__salt__, {"pillar.get": pillar_get}):
+        with patch.object(metalk8s_network, "_pillar_get", pillar_get):
             self.assertEqual(metalk8s_network.get_control_plane_ingress_ip(), result)
 
     @parameterized.expand([("https://192.168.1.10:8443"), ("")])
@@ -388,10 +388,23 @@ class Metalk8sNetworkTestCase(TestCase, mixins.LoaderModuleMockMixin):
         Tests the return of `get_control_plane_ingress_endpoint` function
         """
         pillar_get = MagicMock(return_value=result)
-        with patch.dict(metalk8s_network.__salt__, {"pillar.get": pillar_get}):
+        with patch.object(metalk8s_network, "_pillar_get", pillar_get):
             self.assertEqual(
                 metalk8s_network.get_control_plane_ingress_endpoint(), result
             )
+
+    @parameterized.expand(
+        [
+            ("networks:service", "10.0.0.0/8"),
+            ("networks:portmap:cidr", ""),
+            ("metalk8s:cluster_config", ""),
+        ]
+    )
+    def test_pillar_get(self, key, result):
+        """
+        Tests that `_pillar_get` reads plain values from `__pillar__`
+        """
+        self.assertEqual(metalk8s_network._pillar_get(key), result)
 
     @utils.parameterized_from_cases(YAML_TESTS_CASES["get_portmap_ips"])
     def test_get_portmap_ips(
@@ -423,13 +436,12 @@ class Metalk8sNetworkTestCase(TestCase, mixins.LoaderModuleMockMixin):
             return ip_addrs
 
         salt_dict = {
-            "pillar.get": MagicMock(side_effect=_pillar_get),
             "network.ip_addrs": MagicMock(side_effect=_get_ip_addrs),
         }
 
         with patch.dict(metalk8s_network.__salt__, salt_dict), patch.dict(
             metalk8s_network.__grains__, grains
-        ):
+        ), patch.object(metalk8s_network, "_pillar_get", side_effect=_pillar_get):
             self.assertEqual(result, metalk8s_network.get_portmap_ips(**kwargs))
 
     @utils.parameterized_from_cases(YAML_TESTS_CASES["get_nodeport_cidrs"])
@@ -445,11 +457,7 @@ class Metalk8sNetworkTestCase(TestCase, mixins.LoaderModuleMockMixin):
                 return wp_cidrs
             raise Exception("Should not happen !!")
 
-        salt_dict = {
-            "pillar.get": MagicMock(side_effect=_pillar_get),
-        }
-
-        with patch.dict(metalk8s_network.__salt__, salt_dict):
+        with patch.object(metalk8s_network, "_pillar_get", side_effect=_pillar_get):
             self.assertEqual(result, metalk8s_network.get_nodeport_cidrs())
 
     @utils.parameterized_from_cases(
