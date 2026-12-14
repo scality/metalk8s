@@ -5,7 +5,7 @@
 {%- set cluster_dns_ip = salt.metalk8s_network.get_cluster_dns_ip() %}
 
 include:
-  - .running
+  - .installed
 
 Ensure resolv config file exists:
   file.managed:

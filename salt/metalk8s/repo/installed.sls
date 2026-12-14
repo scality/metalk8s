@@ -19,6 +19,7 @@
 include:
   - .configured
   - metalk8s.container-engine.running
+  - metalk8s.kubernetes.kubelet.running
 
 # We really need to inject those images only for the first registry as for others nodes
 # those images are available from remote MetalK8s registry
@@ -94,6 +95,7 @@ Ensure repositories container is up:
       - metalk8s: Install repositories manifest
     - require:
       - module: Delay after repositories pod deployment
+      - service: Ensure kubelet running
 
 Wait for Repositories container to answer:
   http.wait_for_successful_query:

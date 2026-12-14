@@ -4,8 +4,11 @@
 include:
   - metalk8s.repo
   - metalk8s.container-engine
+  - .running
 
 Install kubelet:
   {{ pkg_installed('kubelet') }}
     - require:
       - test: Repositories configured
+    - watch_in:
+      - service: Ensure kubelet running

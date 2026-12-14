@@ -18,6 +18,7 @@
 
 include:
   - .configured
+  - metalk8s.kubernetes.kubelet.running
 
 Create salt master directories:
   file.directory:
@@ -66,6 +67,7 @@ Make sure salt master container is up:
       - metalk8s: Install and start salt master manifest
     - require:
       - module: Delay after new pod deployment
+      - service: Ensure kubelet running
 
 Wait for Salt API to answer:
   http.wait_for_successful_query:
