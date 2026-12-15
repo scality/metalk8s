@@ -326,8 +326,8 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="disk-management-agent",
-        version="v0.2.0",
-        digest="sha256:6d9e33f59d9f28df6b6c04f1f30509fdf10d1e73c449f9cc9fd76418343d32c4",
+        version="v0.2.1",
+        digest="sha256:6d134632b85ee5cd96a61c66db00c112f438b13955ff30b81defe1851081de7d",
     ),
     Image(
         name="file-reflector",
