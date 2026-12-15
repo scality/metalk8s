@@ -6,6 +6,7 @@
 """Build entry point."""
 
 from typing import Any, Dict, List, TextIO
+import multiprocessing
 import sys
 
 import doit  # type: ignore
@@ -160,3 +161,7 @@ DOIT_CONFIG = {
 # threads instead of forks on macOS to sidestep the issue.
 if sys.platform == "darwin":
     DOIT_CONFIG["par_type"] = "thread"
+else:
+    # Python 3.14 defaults to `forkserver`, which pickles each task to send it
+    # to the workers: our tasks hold local functions, so keep `fork`.
+    multiprocessing.set_start_method("fork")
