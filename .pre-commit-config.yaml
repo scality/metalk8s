@@ -113,7 +113,7 @@ repos:
           )$
 
   - repo: https://github.com/jazzband/pip-tools
-    rev: v7.5.3
+    rev: v7.7.0
     hooks:
       - id: pip-compile
         name: Pip compile buildchain
