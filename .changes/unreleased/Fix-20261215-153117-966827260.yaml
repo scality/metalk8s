@@ -1,0 +1,6 @@
+kind: Fix
+body: Bump [disk-management-agent](https://github.com/scality/disk-management-agent) to version [v0.2.1](https://github.com/scality/disk-management-agent/releases/tag/v0.2.1). On a node with two HPE Smart Array cards, the disks of both cards are now discovered, instead of only the last card's.
+time: 2026-12-15T15:31:17.96682726Z
+custom:
+    CommentId: "7740204250"
+    Pull: "5314"
