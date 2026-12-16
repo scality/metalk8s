@@ -1,6 +1,0 @@
-kind: Enhanced
-body: Bump UI Operator to [1.2.0](https://github.com/scality/ui-operator/releases/tag/1.2.0), which lets the ScalityUI CR set the shell-ui telemetry logs endpoint (`spec.uiConfig.telemetryLogsUrl`)
-time: 2026-12-07T14:27:35.682702357Z
-custom:
-    CommentId: "7485114587"
-    Pull: "5303"

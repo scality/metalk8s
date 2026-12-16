@@ -1,6 +1,0 @@
-kind: Enhanced
-body: 'The Platform pages now report their full route pattern, such as `/nodes/:name/overview`, to the UI page-view telemetry instead of only the shell-level pattern.'
-time: 2026-11-30T14:03:23.000000000Z
-custom:
-    CommentId: cli
-    Pull: "5278"
