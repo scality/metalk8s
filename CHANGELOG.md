@@ -1,6 +1,45 @@
 # CHANGELOG
 
 
+## Release 134.0.7
+
+### Enhancements
+
+- Build metalk8s-alert-logger against Alertmanager [v0.35.0](https://github.com/prometheus/alertmanager/releases/tag/v0.35.0), matching the Alertmanager now deployed with the kube-prometheus-stack chart
+  (PR[#5274](https://github.com/scality/metalk8s/pull/5274))
+
+- Bump kube-prometheus-stack chart version to [93.9.0](https://github.com/prometheus-community/helm-charts/releases/tag/kube-prometheus-stack-93.9.0)
+  The following images have also been bumped accordingly:
+  - alertmanager to [v0.35.0](https://github.com/prometheus/alertmanager/releases/tag/v0.35.0)
+  - grafana to [13.3.1](https://github.com/grafana/grafana/releases/tag/v13.3.1) (distroless image)
+  - k8s-sidecar to [2.14.3](https://github.com/kiwigrid/k8s-sidecar/releases/tag/2.14.3)
+  - kube-state-metrics to [v2.20.0](https://github.com/kubernetes/kube-state-metrics/releases/tag/v2.20.0)
+  - node-exporter to [v1.13.1](https://github.com/prometheus/node_exporter/releases/tag/v1.13.1)
+  - prometheus to [v3.16.0](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)
+  - prometheus-config-reloader to [v0.95.2](https://github.com/prometheus-operator/prometheus-operator/releases/tag/v0.95.2)
+  - prometheus-operator to [v0.95.2](https://github.com/prometheus-operator/prometheus-operator/releases/tag/v0.95.2)
+  - thanos to [v0.42.5](https://github.com/thanos-io/thanos/releases/tag/v0.42.5)
+  
+  The previous Alertmanager, Prometheus and Grafana images were built with a Go that still trusted the compromised eMudhra/emSign intermediate CAs (CVE-2026-111943).
+  (PR[#5274](https://github.com/scality/metalk8s/pull/5274))
+
+- Bump salt to version 3006.31
+  (PR[#5313](https://github.com/scality/metalk8s/pull/5313))
+
+### Bug Fixes
+
+- Opening or closing the Guardian drawer from the navbar no longer takes two clicks when the focus is inside Guardian
+  (PR[#5285](https://github.com/scality/metalk8s/pull/5285))
+
+- Bump [disk-management-agent](https://github.com/scality/disk-management-agent) to version [v0.2.1](https://github.com/scality/disk-management-agent/releases/tag/v0.2.1). On a node with two HPE Smart Array cards, the disks of both cards are now discovered, instead of only the last card's.
+  (PR[#5314](https://github.com/scality/metalk8s/pull/5314))
+
+### Additions
+
+- A missing bond port is now alerted on (`NodeBondingPortMissing`), and the bonding alerts now count toward the network and node health alerts.
+  (PR[#5294](https://github.com/scality/metalk8s/pull/5294))
+
+
 ## Release 134.0.6
 
 ### Enhancements

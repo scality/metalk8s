@@ -1,6 +1,0 @@
-kind: Fix
-body: Opening or closing the Guardian drawer from the navbar no longer takes two clicks when the focus is inside Guardian
-time: 2026-12-01T16:41:23.962372196Z
-custom:
-    CommentId: "7318022062"
-    Pull: "5285"
