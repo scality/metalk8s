@@ -167,11 +167,11 @@ STORAGE_OPERATOR_SOURCES: FrozenSet[Path] = frozenset(
 )
 GO_SOURCES: FrozenSet[Path] = frozenset(filepath for filepath in ROOT.rglob("*.go"))
 
-STORAGE_OPERATOR_SDK_GENERATE_CMDS: List[List[str]] = [
+STORAGE_OPERATOR_GENERATE_CMDS: List[List[str]] = [
     [config.ExtCommand.MAKE.value, "generate"],
     [config.ExtCommand.MAKE.value, "manifests"],
 ]
-METALK8S_OPERATOR_SDK_GENERATE_CMDS: List[List[str]] = [
+METALK8S_OPERATOR_GENERATE_CMDS: List[List[str]] = [
     [config.ExtCommand.MAKE.value, "generate"],
     [config.ExtCommand.MAKE.value, "manifests"],
     [config.ExtCommand.MAKE.value, "metalk8s"],

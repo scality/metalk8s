@@ -4,9 +4,8 @@ Running the storage operator locally
 Requirements
 ------------
 
-- `Go <https://golang.org/>`_ (1.13 or higher) and
-  `operator-sdk <https://github.com/operator-framework/operator-sdk>`_ (0.17 or
-  higher): to build the Kubernetes Operators
+- `Go <https://golang.org/>`_ (the version in ``storage-operator/go.mod``):
+  to build the Kubernetes Operators
 - `Mercurial <https://www.mercurial-scm.org/>`_: some Go dependencies are
   downloaded from Mercurial repositories.
 
@@ -38,4 +37,4 @@ Procedure
    cd storage-operator
    export KUBECONFIG=<path-to-the-admin.cong-you-copied-locally>
    export METALK8S_SALT_MASTER_ADDRESS=https://<ADDRESS-OF-SALT-API>
-   operator-sdk up local
+   make run

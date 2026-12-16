@@ -1,0 +1,6 @@
+kind: Added
+body: A missing bond port is now alerted on (`NodeBondingPortMissing`), and the bonding alerts now count toward the network and node health alerts.
+time: 2026-12-03T18:26:06.697575763Z
+custom:
+    CommentId: cli
+    Pull: "5294"

@@ -26,7 +26,7 @@ K8S_SHORT_VERSION: str = f"{K8S_VERSION_MAJOR}.{K8S_VERSION_MINOR}"
 K8S_VERSION: str = f"{K8S_SHORT_VERSION}.{K8S_VERSION_PATCH}"
 
 CALICO_VERSION: str = "3.33.0"
-SALT_VERSION: str = "3006.30"
+SALT_VERSION: str = "3006.31"
 CONTAINERD_VERSION: str = "2.4.2"
 
 SOSREPORT_RELEASE: str = "2"
@@ -81,7 +81,7 @@ NGINX_IMAGE_VERSION: str = "1.31.7-alpine"
 NODEJS_IMAGE_VERSION: str = "20.11.1"
 KEEPALIVED_VERSION: str = "2.3.3"
 CERT_MANAGER_VERSION: str = "1.17.1"
-UI_OPERATOR_VERSION: str = "1.1.0"
+UI_OPERATOR_VERSION: str = "1.2.0"
 
 # Current build IDs, to be augmented whenever we rebuild the corresponding
 # image, e.g. because the `Dockerfile` is changed, or one of the dependencies
@@ -293,7 +293,7 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     Image(
         name="ui-operator",
         version=UI_OPERATOR_VERSION,
-        digest="sha256:d889e95cc230a8ade3cea8fe4ec231d5b7f1865d557d521254f9f51e49430288",
+        digest="sha256:f6eb0ffb87f48234d4fdd4e1c43fd9ef4e77e89a5e90cbedf020349358be7b86",
     ),
     Image(
         name="loki",
@@ -350,8 +350,8 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="disk-management-agent",
-        version="v0.2.0",
-        digest="sha256:6d9e33f59d9f28df6b6c04f1f30509fdf10d1e73c449f9cc9fd76418343d32c4",
+        version="v0.2.1",
+        digest="sha256:6d134632b85ee5cd96a61c66db00c112f438b13955ff30b81defe1851081de7d",
     ),
     Image(
         name="file-reflector",

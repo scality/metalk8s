@@ -47,6 +47,9 @@ describe('Volume list', () => {
   it('brings me to create volume page', () => {
     cy.visit('/volumes');
     cy.stubHistory();
+    // The page selects the first volume once the list loads; clicking before
+    // that lets the selection replace the create-volume URL.
+    cy.url().should('match', /\/volumes\/[^/]+\/overview/);
 
     cy.get('[data-cy="create_volume_button"]').click();
     cy.url().should('include', '/volumes/createVolume');

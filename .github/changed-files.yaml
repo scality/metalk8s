@@ -50,17 +50,17 @@ unit-tests-lib-alert-tree:
   - tools/lib-alert-tree/**
   - .devcontainer/**
 
-upgrade-operator-sdk-operator:
+upgrade-kubebuilder-operator:
   - *metalk8s-operator
-  - tools/upgrade-operator-sdk/*
-  - tools/upgrade-operator-sdk/operator/**
-  - .github/workflows/check-upgrade-operator-sdk.yaml
+  - tools/upgrade-kubebuilder/*
+  - tools/upgrade-kubebuilder/operator/**
+  - .github/workflows/check-upgrade-kubebuilder.yaml
 
-upgrade-operator-sdk-storage-operator:
+upgrade-kubebuilder-storage-operator:
   - *storage-operator
-  - tools/upgrade-operator-sdk/*
-  - tools/upgrade-operator-sdk/storage-operator/**
-  - .github/workflows/check-upgrade-operator-sdk.yaml
+  - tools/upgrade-kubebuilder/*
+  - tools/upgrade-kubebuilder/storage-operator/**
+  - .github/workflows/check-upgrade-kubebuilder.yaml
 
 integration-tests-ui:
   - *ui

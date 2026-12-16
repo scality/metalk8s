@@ -46,7 +46,7 @@ spec:
           metadata:
             type: object
           spec:
-            description: VolumeSpec defines the desired state of Volume
+            description: spec defines the desired state of Volume
             properties:
               lvmLogicalVolume:
                 properties:
@@ -1283,7 +1283,7 @@ spec:
             - storageClassName
             type: object
           status:
-            description: VolumeStatus defines the observed state of Volume
+            description: status defines the observed state of Volume
             properties:
               conditions:
                 description: List of conditions through which the Volume has or has
