@@ -38,7 +38,7 @@ docutils==0.21.2
     #   sphinxcontrib-github-alt
 h11==0.16.0
     # via uvicorn
-httplib2==0.31.2
+httplib2==0.32.0
     # via plantuml
 idna==3.13
     # via
