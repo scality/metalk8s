@@ -1,0 +1,6 @@
+kind: Fix
+body: Bump `oauthlib` from 3.3.1 to 4.0.1 in the `tests` and `salt/tests` requirements (CVE-2026-49272)
+time: 2026-12-10T08:24:00.446206961Z
+custom:
+    CommentId: "7579882508"
+    Pull: "5231"
