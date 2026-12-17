@@ -4,18 +4,18 @@
 #
 #    pip-compile --allow-unsafe buildchain/requirements.in
 #
-certifi==2026.4.22
+certifi==2026.10.18
     # via requests
 charset-normalizer==3.4.7
     # via requests
 docker==7.1.0
-    # via -r buildchain/requirements.in
+    # via -r requirements.in
 doit==0.37.0
-    # via -r buildchain/requirements.in
+    # via -r requirements.in
 idna==3.13
     # via requests
 pyyaml==6.0.3
-    # via -r buildchain/requirements.in
+    # via -r requirements.in
 requests==2.33.1
     # via docker
 urllib3==2.6.3

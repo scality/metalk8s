@@ -1,10 +1,10 @@
-import { AppContainer, ErrorPage404, ErrorPage500, Icon, Loader, Notifications, Sidebar } from '@scality/core-ui';
+import { AppContainer, ErrorPage404, ErrorPage500, Icon, Loader, Notifications, Routes, Sidebar } from '@scality/core-ui';
 import { lazy, useCallback, useEffect, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useIntl } from 'react-intl';
 import { useDispatch } from 'react-redux';
 import { matchPath, Navigate, Route } from 'react-router';
-import { Routes, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { removeNotificationAction } from '../ducks/app/notifications';
 import { setIntlAction } from '../ducks/config';
 import { useTypedSelector } from '../hooks';

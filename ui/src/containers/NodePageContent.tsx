@@ -1,7 +1,7 @@
 /* eslint no-unused-vars: 0 */
-import { AppContainer, EmptyState, TwoPanelLayout } from '@scality/core-ui';
+import { AppContainer, EmptyState, Routes, TwoPanelLayout } from '@scality/core-ui';
 import { useEffect, useState } from 'react';
-import { Route, Routes, useResolvedPath } from 'react-router';
+import { Route, useResolvedPath } from 'react-router';
 import NodeListTable from '../components/NodeListTable';
 import { LeftSideInstanceList } from '../components/style/CommonLayoutStyle';
 import { usePrevious } from '../services/utils';

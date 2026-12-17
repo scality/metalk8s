@@ -44,5 +44,7 @@ Configure kubelet service:
     - require:
       - metalk8s_package_manager: Install kubelet
       - metalk8s_kubeconfig: Create kubeconfig file for kubelet
+    - onchanges_in:
+      - module: Reload systemd for the kubelet drop-ins
     - watch_in:
       - service: Ensure kubelet running

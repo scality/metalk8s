@@ -23,6 +23,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 )
 
@@ -164,11 +165,19 @@ type VolumeStatus struct {
 
 // Volume is the Schema for the volumes API
 type Volume struct {
-	metav1.TypeMeta   `json:",inline"`
-	metav1.ObjectMeta `json:"metadata,omitempty"`
+	metav1.TypeMeta `json:",inline"`
 
-	Spec   VolumeSpec   `json:"spec,omitempty"`
-	Status VolumeStatus `json:"status,omitempty"`
+	// metadata is a standard object metadata
+	// +optional
+	metav1.ObjectMeta `json:"metadata,omitzero"`
+
+	// spec defines the desired state of Volume
+	// +optional
+	Spec VolumeSpec `json:"spec,omitempty"`
+
+	// status defines the observed state of Volume
+	// +optional
+	Status VolumeStatus `json:"status,omitzero"`
 }
 
 // Set a condition for the volume.
@@ -338,10 +347,13 @@ func (self *Volume) IsFormatted() bool {
 // VolumeList contains a list of Volume
 type VolumeList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata,omitempty"`
+	metav1.ListMeta `json:"metadata,omitzero"`
 	Items           []Volume `json:"items"`
 }
 
 func init() {
-	SchemeBuilder.Register(&Volume{}, &VolumeList{})
+	SchemeBuilder.Register(func(s *runtime.Scheme) error {
+		s.AddKnownTypes(SchemeGroupVersion, &Volume{}, &VolumeList{})
+		return nil
+	})
 }

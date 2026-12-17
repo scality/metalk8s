@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { useFirstTimeLogin } from './FirstTimeLoginProvider';
 import { wrapper } from '../navbar/index.spec';
-import { configurationHandlers } from '../FederatedApp.spec';
+import { configurationHandlers } from '../__TESTS__/configurationHandlers';
 import { setupServer } from 'msw/node';
 import { waitFor } from '@testing-library/react';
 

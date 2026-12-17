@@ -42,6 +42,8 @@ NODE_WARNING, NODE_CRITICAL = severity_pair(
         Existing.warning("KubeletServerCertificateRenewalErrors"),
         Existing.warning("NodeClockNotSynchronising"),
         Existing.warning("NodeClockSkewDetected"),
+        Existing.warning("NodeBondingDegraded"),
+        Existing.warning("NodeBondingPortMissing"),
         Existing.warning("NodeRAIDDiskFailure"),
         Existing.warning("NodeTextFileCollectorScrapeError"),
         Existing.warning("NodeWorkloadPlaneUnavailable"),

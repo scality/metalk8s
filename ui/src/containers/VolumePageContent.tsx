@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import { AppContainer, EmptyState, TwoPanelLayout } from '@scality/core-ui';
+import { AppContainer, EmptyState, Routes, TwoPanelLayout } from '@scality/core-ui';
 import { useEffect, useState } from 'react';
-import { Route, Routes, useLocation } from 'react-router';
+import { Route, useLocation } from 'react-router';
 import VolumeListTable from '../components/VolumeListTable';
 import { LeftSideInstanceList } from '../components/style/CommonLayoutStyle';
 import { usePrevious } from '../services/utils';

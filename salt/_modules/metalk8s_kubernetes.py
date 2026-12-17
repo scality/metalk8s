@@ -245,6 +245,31 @@ def _object_manipulation_function(action):
                         and webhook.get("name") in old_ca_bundles
                     ):
                         client_config["caBundle"] = old_ca_bundles[webhook["name"]]
+            # Keep the data of a service account token Secret if not present
+            # in the body. The token controller fills it, and replacing it
+            # with a new token immediately invalidates the old one, which
+            # its consumers (e.g. Prometheus scraping) still use.
+            # Keep the service account UID annotation the controller sets
+            # along with it, which ties the token to that service account.
+            if (
+                api.api_version == "v1"
+                and api.kind == "Secret"
+                and call_kwargs["body"].get("type")
+                == "kubernetes.io/service-account-token"
+            ):
+                body_data = call_kwargs["body"].get("data") or {}
+                for key, value in (old_object.get("data") or {}).items():
+                    body_data.setdefault(key, value)
+                if body_data:
+                    call_kwargs["body"]["data"] = body_data
+                old_uid = (old_object["metadata"].get("annotations") or {}).get(
+                    "kubernetes.io/service-account.uid"
+                )
+                if old_uid:
+                    call_kwargs["body"]["metadata"].setdefault("annotations", {})
+                    call_kwargs["body"]["metadata"]["annotations"].setdefault(
+                        "kubernetes.io/service-account.uid", old_uid
+                    )
 
         log.debug("Running '%s' with: %s", action, call_kwargs)
 
@@ -484,6 +509,9 @@ def check_object_ready(*args, **kwargs):
     webhook has one. Otherwise, it is Ready right away: without a CA bundle,
     the API server verifies the webhooks with its system trust roots.
 
+    A CustomResourceDefinition has no Ready condition, it is considered Ready
+    once Established, that is once the API server serves its resources.
+
     CLI Examples:
 
     .. code-block:: bash
@@ -491,12 +519,17 @@ def check_object_ready(*args, **kwargs):
         salt-call metalk8s_kubernetes.check_object_ready kind="Pod" apiVersion="v1" name="my-pod"
         salt-call metalk8s_kubernetes.check_object_ready kind="Deployment" apiVersion="apps/v1" name="my-deploy" namespace="kube-system"
         salt-call metalk8s_kubernetes.check_object_ready kind="ValidatingWebhookConfiguration" apiVersion="admissionregistration.k8s.io/v1" name="my-webhook"
+        salt-call metalk8s_kubernetes.check_object_ready kind="CustomResourceDefinition" apiVersion="apiextensions.k8s.io/v1" name="my-crd"
     """
     obj = get_object(*args, **kwargs)
 
     if not obj:
         raise CommandExecutionError("Unable to find the object")
 
+    return _check_object_ready(obj)
+
+
+def _check_object_ready(obj):
     if (
         "observedGeneration" in (obj.get("status") or {})
         and obj["metadata"]["generation"] != obj["status"]["observedGeneration"]
@@ -524,6 +557,14 @@ def check_object_ready(*args, **kwargs):
             for webhook in obj.get("webhooks") or []
         ):
             raise CommandExecutionError("Some webhooks do not have a CA bundle yet")
+    elif obj["kind"] == "CustomResourceDefinition":
+        if not any(
+            cond["type"] == "Established" and cond["status"] == "True"
+            for cond in (obj.get("status") or {}).get("conditions") or []
+        ):
+            raise CommandExecutionError(
+                "The CustomResourceDefinition is not yet Established"
+            )
     else:
         try:
             condition = next(
@@ -544,3 +585,27 @@ def check_object_ready(*args, **kwargs):
             raise CommandExecutionError("Object is not yet Ready")
 
     return True
+
+
+def is_object_ready(*args, **kwargs):
+    """
+    Return whether an Object exists and is Ready, see `check_object_ready`
+
+    Unlike `check_object_ready`, it does not raise when the object is missing
+    or not Ready, so that it can be used when rendering a template.
+
+    CLI Examples:
+
+    .. code-block:: bash
+
+        salt-call metalk8s_kubernetes.is_object_ready kind="CustomResourceDefinition" apiVersion="apiextensions.k8s.io/v1" name="my-crd"
+    """
+    obj = get_object(*args, **kwargs)
+
+    if not obj:
+        return False
+
+    try:
+        return _check_object_ready(obj)
+    except CommandExecutionError:
+        return False

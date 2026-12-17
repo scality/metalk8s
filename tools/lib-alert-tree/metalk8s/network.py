@@ -14,6 +14,8 @@ NETWORK_WARNING = Derived.warning(
         Existing.warning("NodeHighNumberConntrackEntriesUsed"),
         Existing.warning("NodeNetworkTransmitErrs"),
         Existing.warning("NodeNetworkInterfaceFlapping"),
+        Existing.warning("NodeBondingDegraded"),
+        Existing.warning("NodeBondingPortMissing"),
     ],
     summary="The network is degraded.",
     duration="1m",

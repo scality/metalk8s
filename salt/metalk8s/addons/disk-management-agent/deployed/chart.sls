@@ -1,12 +1,17 @@
 #!jinja | metalk8s_kubernetes
+
+{%- from "metalk8s/map.jinja" import repo with context %}
 {%- from "metalk8s/repo/macro.sls" import build_image_name with context %}
 
-{%- raw %}
+
+
+{% raw %}
+
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.22.0
+    controller-gen.kubebuilder.io/version: v0.23.0
   name: discoveredphysicaldisks.metalk8s.scality.com
 spec:
   group: metalk8s.scality.com
@@ -423,7 +428,7 @@ spec:
         - name: SSACLI_PATH
           value: /host/libexec/ssacli
         image: '{% endraw -%}{{ build_image_name("disk-management-agent", False) }}{%-
-          raw %}:v0.2.0'
+          raw %}:v0.2.1'
         livenessProbe:
           httpGet:
             path: /healthz
@@ -568,4 +573,5 @@ webhooks:
     resources:
     - discoveredphysicaldisks
   sideEffects: None
-{%- endraw %}
+
+{% endraw %}

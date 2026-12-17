@@ -114,3 +114,18 @@ export const useMcpCallHandler = (iframeRef: React.RefObject<HTMLIFrameElement>,
     return () => window.removeEventListener('message', handler);
   }, [origin]);
 };
+
+export const CLOSE_DRAWER_MESSAGE = 'GUARDIAN_CLOSE_DRAWER';
+
+/** Closes the drawer when Guardian asks: an iframe cannot remove itself. */
+export const useCloseRequestHandler = (origin: string, close: () => void) => {
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      if (event.origin !== origin) return;
+      if (event.data?.type !== CLOSE_DRAWER_MESSAGE) return;
+      close();
+    };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [origin, close]);
+};

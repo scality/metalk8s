@@ -187,6 +187,22 @@ const SkipToContentLink = styled(Button)`
   }
 `;
 
+// Module-level: an inline render remounts the button on each navbar render, losing a click in progress.
+const GuardianNavbarButton = () => {
+  const theme = useTheme();
+  const { isOpen, toggle } = useGuardianDrawer();
+  return (
+    <Button
+      style={{ backgroundColor: 'transparent' }}
+      onClick={toggle}
+      icon={<Icon name="HandSparkles" color={isOpen ? theme.selectedActive : theme.textPrimary} />}
+      tooltip={{
+        overlay: isOpen ? 'Close Guardian assistant' : 'Open Guardian assistant',
+      }}
+    />
+  );
+};
+
 export const Navbar = ({
   logo,
   canChangeLanguage,
@@ -209,7 +225,6 @@ export const Navbar = ({
   const { openLink } = useLinkOpener();
   const { logOut } = useLogOut();
   const { getLinks } = useNavbar();
-  const { isOpen: isGuardianOpen, toggle: toggleGuardian } = useGuardianDrawer();
   const navigate = useNavigate();
   const navbarLinks = useMemo(() => getLinks(), [getLinks]);
   const navbarMainActions = useNavbarLinksToActions(navbarLinks.main);
@@ -384,19 +399,7 @@ export const Navbar = ({
   }
 
   if (config.guardianOrigin && canUseGuardian) {
-    rightTabs.unshift({
-      render: () => (
-        <Button
-          style={{ backgroundColor: 'transparent' }}
-          onClick={toggleGuardian}
-          icon={<Icon name="HandSparkles" color={isGuardianOpen ? theme.selectedActive : theme.textPrimary} />}
-          tooltip={{
-            overlay: isGuardianOpen ? 'Close Guardian assistant' : 'Open Guardian assistant',
-          }}
-        />
-      ),
-      type: 'custom',
-    });
+    rightTabs.unshift({ render: GuardianNavbarButton, type: 'custom' });
   }
 
   return (

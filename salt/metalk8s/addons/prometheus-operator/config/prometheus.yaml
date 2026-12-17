@@ -68,6 +68,10 @@ spec:
       node_high_number_conntrack_entries_used:
         warning:
           threshold: 0.75
+      node_bonding_port_missing:
+        warning:
+          duration: 15m # Time before alerting on a missing bond port
+          ignored_bonds: ^$ # Regex of bond names (master label) excluded from this alert
       node_clock_skew_detected:
         warning:
           threshold:

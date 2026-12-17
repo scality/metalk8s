@@ -1,6 +1,98 @@
 # CHANGELOG
 
 
+## Release 134.0.7
+
+### Enhancements
+
+- Build metalk8s-alert-logger against Alertmanager [v0.35.0](https://github.com/prometheus/alertmanager/releases/tag/v0.35.0), matching the Alertmanager now deployed with the kube-prometheus-stack chart
+  (PR[#5274](https://github.com/scality/metalk8s/pull/5274))
+
+- Bump kube-prometheus-stack chart version to [93.9.0](https://github.com/prometheus-community/helm-charts/releases/tag/kube-prometheus-stack-93.9.0)
+  The following images have also been bumped accordingly:
+  - alertmanager to [v0.35.0](https://github.com/prometheus/alertmanager/releases/tag/v0.35.0)
+  - grafana to [13.3.1](https://github.com/grafana/grafana/releases/tag/v13.3.1) (distroless image)
+  - k8s-sidecar to [2.14.3](https://github.com/kiwigrid/k8s-sidecar/releases/tag/2.14.3)
+  - kube-state-metrics to [v2.20.0](https://github.com/kubernetes/kube-state-metrics/releases/tag/v2.20.0)
+  - node-exporter to [v1.13.1](https://github.com/prometheus/node_exporter/releases/tag/v1.13.1)
+  - prometheus to [v3.16.0](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)
+  - prometheus-config-reloader to [v0.95.2](https://github.com/prometheus-operator/prometheus-operator/releases/tag/v0.95.2)
+  - prometheus-operator to [v0.95.2](https://github.com/prometheus-operator/prometheus-operator/releases/tag/v0.95.2)
+  - thanos to [v0.42.5](https://github.com/thanos-io/thanos/releases/tag/v0.42.5)
+  
+  The previous Alertmanager, Prometheus and Grafana images were built with a Go that still trusted the compromised eMudhra/emSign intermediate CAs (CVE-2026-111943).
+  (PR[#5274](https://github.com/scality/metalk8s/pull/5274))
+
+- Bump salt to version 3006.31
+  (PR[#5313](https://github.com/scality/metalk8s/pull/5313))
+
+### Bug Fixes
+
+- Opening or closing the Guardian drawer from the navbar no longer takes two clicks when the focus is inside Guardian
+  (PR[#5285](https://github.com/scality/metalk8s/pull/5285))
+
+- Bump [disk-management-agent](https://github.com/scality/disk-management-agent) to version [v0.2.1](https://github.com/scality/disk-management-agent/releases/tag/v0.2.1). On a node with two HPE Smart Array cards, the disks of both cards are now discovered, instead of only the last card's.
+  (PR[#5314](https://github.com/scality/metalk8s/pull/5314))
+
+### Additions
+
+- A missing bond port is now alerted on (`NodeBondingPortMissing`), and the bonding alerts now count toward the network and node health alerts.
+  (PR[#5294](https://github.com/scality/metalk8s/pull/5294))
+
+
+## Release 134.0.6
+
+### Enhancements
+
+- Remove the white flash on page load in dark mode
+  (PR[#5175](https://github.com/scality/metalk8s/pull/5175))
+
+- Build the metalk8s-operator and storage operator with Go 1.27.4 through upgrade-operator-sdk
+  (PR[#5261](https://github.com/scality/metalk8s/pull/5261))
+
+- Build metalk8s-alert-logger with Go 1.27.4 and Alertmanager v0.33.0 (matching the cluster) so it no longer trusts the compromised eMudhra/emSign intermediate CAs (CVE-2026-111943) and no longer ships protobuf v1.32.0 (CVE-2024-24786); the image now runs on distroless/static as non-root (UID 65532) instead of Alpine.
+  (PR[#5260](https://github.com/scality/metalk8s/pull/5260))
+
+- The `listKubeResources` WebMCP tool returns each resource as
+  `kubectl get -A -o wide` prints it, which makes its answer much lighter
+  (27 kB instead of 174 kB for 116 pods).
+  (PR[#5257](https://github.com/scality/metalk8s/pull/5257))
+
+- Forward each webmcp tool's Guardian metadata (`_meta`) to the Guardian assistant, and let "Ask Guardian" name the tool to start with
+  (PR[#5263](https://github.com/scality/metalk8s/pull/5263))
+
+- The `describeKubeResource` WebMCP tool can describe any kind
+  `listKubeResources` lists, from its kind and apiVersion. Credentials keep their
+  key names with each value replaced by `hidden`: Secret data, and any field or
+  env variable named like a credential.
+  (PR[#5258](https://github.com/scality/metalk8s/pull/5258))
+
+- The Guardian drawer can be resized and lets the console's background show through
+  (PR[#5242](https://github.com/scality/metalk8s/pull/5242))
+
+### Bug Fixes
+
+- Disable HTTP directory listing (`autoindex`) on the repositories nginx (port 8080), which exposed the RPM repository tree and was flagged by customer security scans. `/` and `/metalk8s-<version>/` still answer 200 for the pod probes and the Salt readiness check
+  (PR[#5211](https://github.com/scality/metalk8s/pull/5211))
+
+### Additions
+
+- webmcp to get all the alerts
+  (PR[#5247](https://github.com/scality/metalk8s/pull/5247))
+
+- webmcp to get one alert
+  (PR[#5248](https://github.com/scality/metalk8s/pull/5248))
+
+- The `executePrometheusQuery` WebMCP tool runs one PromQL query against the platform's Prometheus.
+  (PR[#5249](https://github.com/scality/metalk8s/pull/5249))
+
+- webmcp to get the prometheus metrics
+  (PR[#5267](https://github.com/scality/metalk8s/pull/5267))
+
+- buttons to ask guardian on alerts
+  (PR[#5268](https://github.com/scality/metalk8s/pull/5268))
+
+
 ## Release 134.0.5
 
 ### Enhancements
@@ -302,6 +394,37 @@
 
 - get the logs of a pod
   (PR[#5155](https://github.com/scality/metalk8s/pull/5155))
+
+
+## Release 133.0.19
+
+### Enhancements
+
+- The backup server only accepts TLS 1.3. TLS 1.0, 1.1 and 1.2 are no longer
+  negotiated.
+  (PR[#5212](https://github.com/scality/metalk8s/pull/5212))
+
+- Speed up the Control Plane Ingress IP change by reloading the kube-apiserver authentication config without restart
+  (PR[#5233](https://github.com/scality/metalk8s/pull/5233))
+
+### Bug Fixes
+
+- Disable HTTP directory listing (`autoindex`) on the repositories nginx (port 8080), which exposed the RPM repository tree and was flagged by customer security scans. `/` and `/metalk8s-<version>/` still answer 200 for the pod probes and the Salt readiness check
+  (PR[#5211](https://github.com/scality/metalk8s/pull/5211))
+
+- Backup archives are now readable by root only (`0600`) whatever the umask of
+  the node, on the bootstrap node as on their replicated copies. They hold the CA
+  keys and the etcd snapshot, and were readable by every user of the node under
+  the usual `0022` umask. Under a strict umask such as `0077`, the backup server
+  answered 403 on them and the backup replication to the other master nodes
+  failed. The backups directory is also closed to `0700` on every master node, so
+  archives written before are no longer readable by other users.
+  (PR[#5212](https://github.com/scality/metalk8s/pull/5212))
+
+- The `loki-cleaner-wa` CronJob now runs its cleanup in the `loki` container of
+  each Loki pod. It used to run in the first container, the `loki-sc-rules`
+  sidecar, so the Job failed and old Loki chunks were never deleted.
+  (PR[#5230](https://github.com/scality/metalk8s/pull/5230))
 
 
 ## Release 133.0.18

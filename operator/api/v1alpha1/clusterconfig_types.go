@@ -20,6 +20,7 @@ import (
 	"sync"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 const (
@@ -114,11 +115,19 @@ type ClusterConfigStatus struct {
 
 // ClusterConfig is the Schema for the clusterconfigs API
 type ClusterConfig struct {
-	metav1.TypeMeta   `json:",inline"`
-	metav1.ObjectMeta `json:"metadata,omitempty"`
+	metav1.TypeMeta `json:",inline"`
 
-	Spec   ClusterConfigSpec   `json:"spec,omitempty"`
-	Status ClusterConfigStatus `json:"status,omitempty"`
+	// metadata is a standard object metadata
+	// +optional
+	metav1.ObjectMeta `json:"metadata,omitzero"`
+
+	// spec defines the desired state of ClusterConfig
+	// +optional
+	Spec ClusterConfigSpec `json:"spec,omitempty"`
+
+	// status defines the observed state of ClusterConfig
+	// +optional
+	Status ClusterConfigStatus `json:"status,omitzero"`
 }
 
 // The ClusterConfig is managed by several SubReconciler in parallel
@@ -176,10 +185,13 @@ func (v *ClusterConfig) SetCPIngressVIPReadyCondition(status metav1.ConditionSta
 // ClusterConfigList contains a list of ClusterConfig
 type ClusterConfigList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata,omitempty"`
+	metav1.ListMeta `json:"metadata,omitzero"`
 	Items           []ClusterConfig `json:"items"`
 }
 
 func init() {
-	SchemeBuilder.Register(&ClusterConfig{}, &ClusterConfigList{})
+	SchemeBuilder.Register(func(s *runtime.Scheme) error {
+		s.AddKnownTypes(SchemeGroupVersion, &ClusterConfig{}, &ClusterConfigList{})
+		return nil
+	})
 }
