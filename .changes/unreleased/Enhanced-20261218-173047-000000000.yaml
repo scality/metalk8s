@@ -1,0 +1,6 @@
+kind: Enhanced
+body: 'The UI and shell now use @scality/core-ui 0.237.0. Screen readers announce select fields as comboboxes named by their label, and the volume size unit selector has a name of its own.'
+time: 2026-12-18T17:30:47.000000000Z
+custom:
+    CommentId: cli
+    Pull: "5317"

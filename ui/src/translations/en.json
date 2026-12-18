@@ -76,6 +76,7 @@
   "no_searched_volume_found": "No volumes matching the search",
   "volume_type": "Type",
   "volume_size": "Volume Capacity",
+  "volume_size_unit": "Volume Capacity Unit",
   "device_path": "Device Path",
   "vg_name": "Volume Group Name",
   "force_lvcreate": "Force LV creation",
