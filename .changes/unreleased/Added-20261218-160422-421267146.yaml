@@ -1,0 +1,6 @@
+kind: Added
+body: shell-ui now provides a TanStack Query v5 client to federated apps, next to the react-query 3 one, so apps can migrate to v5 one at a time
+time: 2026-12-18T16:04:22.421267146Z
+custom:
+    CommentId: "7845894915"
+    Pull: "5307"
