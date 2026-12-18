@@ -1,0 +1,6 @@
+kind: Fix
+body: Upgrades and downgrades no longer abort when the Kubernetes API server briefly drops connections, e.g. right after etcd restarts.
+time: 2026-12-18T16:48:00.538065395Z
+custom:
+    CommentId: "7847101097"
+    Pull: "5318"
