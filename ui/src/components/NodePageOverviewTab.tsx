@@ -10,6 +10,7 @@ import styled from 'styled-components';
 import { API_STATUS_UNKNOWN } from '../constants';
 import { deployNodeAction, fetchClusterVersionAction } from '../ducks/app/nodes';
 import { useUpdateNodeDisplayName, useShowNodeDisplayName } from '../hooks/nodes';
+import { withLegacyIsLoading } from '../services/legacyMutation';
 import ActiveAlertsCounter from './ActiveAlertsCounter';
 import {
   ActiveAlertTitle,
@@ -201,7 +202,7 @@ const NodePageOverviewTab = (props) => {
                 key={currentNode?.name?.displayName}
                 id="node-name-input"
                 autoFocus
-                changeMutation={mutation}
+                changeMutation={withLegacyIsLoading(mutation)}
                 defaultValue={currentNode?.name?.displayName || currentNode?.name?.name}
               />
             </Stack>

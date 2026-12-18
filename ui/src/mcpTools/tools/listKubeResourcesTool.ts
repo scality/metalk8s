@@ -42,7 +42,7 @@ export function createListKubeResourcesTool(context: ToolContext) {
         const clients = await kubeClients(context);
 
         // Through the QueryClient shell-ui shares with every federated app; only successes are cached.
-        const list = await context.queryClient.fetchQuery(kubeResourcesQuery(clients, target));
+        const list = await context.queryClientV5.fetchQuery(kubeResourcesQuery(clients, target));
 
         return {
           status: 'ok',

@@ -1,7 +1,7 @@
 import { Card, Icon, Loader, spacing, StatusWrapper } from '@scality/core-ui';
 import { fontSize, fontWeight } from '@scality/core-ui/dist/style/theme';
 import { useIntl } from 'react-intl';
-import { useQuery } from 'react-query';
+import { useQuery } from '@tanstack/react-query';
 import styled from 'styled-components';
 import { PageSubtitle } from '../components/style/CommonLayoutStyle';
 import { STATUS_CRITICAL, STATUS_WARNING } from '../constants';
@@ -62,14 +62,8 @@ const DashboardInventory = () => {
   const volumesStatus = highestAlertToStatus(volumesAlerts);
   const { getToken } = useAuth();
   const config = useTypedSelector((state) => state.config.api?.url);
-  const { data: volumesCount } = useQuery(
-    // @ts-expect-error - FIXME when you are working on it
-    getVolumesCountQuery(config || '', getToken),
-  );
-  const { data: nodesCount } = useQuery(
-    // @ts-expect-error - FIXME when you are working on it
-    getNodesCountQuery(config || '', getToken),
-  );
+  const { data: volumesCount } = useQuery(getVolumesCountQuery(config || '', getToken));
+  const { data: nodesCount } = useQuery(getNodesCountQuery(config || '', getToken));
   const navigate = useBasenameRelativeNavigate();
 
   return (

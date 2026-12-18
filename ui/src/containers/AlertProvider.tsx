@@ -1,14 +1,23 @@
 import React from 'react';
-import { QueryObserverResult } from 'react-query';
 import { STATUS_HEALTH } from '../constants';
 import { useConfig } from '../FederableApp';
 import type { Alert, FilterLabels } from '../services/alertUtils';
 import { useShellAlerts } from '@scality/module-federation';
 export type Status = 'healthy' | 'warning' | 'critical';
 
-export const useAlerts = (
-  filters?: FilterLabels,
-): Omit<QueryObserverResult<Alert[]>, 'data'> & { alerts?: Alert[] } => {
+/**
+ * The shell's alerts query result. The shell runs it on react-query 3, so its statuses stay
+ * `idle` and `loading` whatever version this app's own queries use.
+ */
+export type ShellAlertsStatus = 'idle' | 'loading' | 'error' | 'success';
+export type ShellAlertsResult = {
+  alerts?: Alert[];
+  status: ShellAlertsStatus;
+  isFetching: boolean;
+  error: unknown;
+};
+
+export const useAlerts = (filters?: FilterLabels): ShellAlertsResult => {
   const { alertHooks } = useShellAlerts();
   return alertHooks.useAlerts(filters);
 };

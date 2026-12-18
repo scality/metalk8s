@@ -51,7 +51,10 @@ export type SymmetricalQuantileData = {
 };
 
 // Payload transformation functions
-export const transformRegularPayload = (payload: readonly any[], label: string | number): RegularQuantileData | null => {
+export const transformRegularPayload = (
+  payload: readonly any[],
+  label: string | number,
+): RegularQuantileData | null => {
   if (!payload || !payload.length) return null;
 
   const q90Item = payload.find((item) => item.name === 'Q90' || item.dataKey === 'Q90');
@@ -162,9 +165,9 @@ export const QuantileNodeList: React.FC<{
   unitLabel: string;
   intl: any;
 }> = ({ queryResult, quantileName, nodeMapPerIp, valueBase, unitLabel, intl }) => {
-  const { isIdle, isLoading, isSuccess, isError, data } = queryResult;
+  const { isPending, isSuccess, isError, data } = queryResult;
 
-  if (isLoading || isIdle) {
+  if (isPending) {
     return <LoadingText>Loading...</LoadingText>;
   }
 

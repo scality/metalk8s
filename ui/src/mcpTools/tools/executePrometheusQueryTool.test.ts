@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { QueryClient } from 'react-query';
+import { QueryClient } from '@tanstack/react-query';
 import type { ToolContext } from '../types';
 import { createExecutePrometheusQueryTool } from './executePrometheusQueryTool';
 
@@ -10,7 +10,7 @@ const makeContext = (overrides: Partial<ToolContext> = {}): ToolContext =>
     getToken: jest.fn().mockResolvedValue('a-fresh-token'),
     userData: undefined,
     selfConfiguration: { url: '/api/kubernetes', url_prometheus: '/api/prometheus' },
-    queryClient: new QueryClient(),
+    queryClientV5: new QueryClient(),
     ...overrides,
   }) as ToolContext;
 

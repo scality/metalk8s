@@ -99,7 +99,7 @@ export function createGetPodLogsTool(context: ToolContext) {
         checkLogParams(params);
         const clients = await kubeClients(context);
 
-        const logs = await context.queryClient.fetchQuery(podLogsQuery(clients, params));
+        const logs = await context.queryClientV5.fetchQuery(podLogsQuery(clients, params));
 
         // No redaction here: a log is what the container chose to write, and withholding part of it
         // would hide the line someone is looking for. What a container prints about itself is not

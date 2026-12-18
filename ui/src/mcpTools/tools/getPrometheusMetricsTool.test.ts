@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { QueryClient } from 'react-query';
+import { QueryClient } from '@tanstack/react-query';
 import type { ToolContext } from '../types';
 import { createGetPrometheusMetricsTool } from './getPrometheusMetricsTool';
 
@@ -10,7 +10,7 @@ const makeContext = (overrides: Partial<ToolContext> = {}): ToolContext =>
     getToken: jest.fn().mockResolvedValue('a-fresh-token'),
     userData: undefined,
     selfConfiguration: { url: '/api/kubernetes', url_prometheus: '/api/prometheus' },
-    queryClient: new QueryClient(),
+    queryClientV5: new QueryClient(),
     ...overrides,
   }) as ToolContext;
 
@@ -158,8 +158,8 @@ describe('getPrometheusMetrics', () => {
     const context = makeContext();
     await run({}, context);
 
-    const query = context.queryClient.getQueryCache().find(['prometheusMetadata', '/api/prometheus']);
-    expect(query?.cacheTime).toBe(10 * 60 * 1000);
+    const query = context.queryClientV5.getQueryCache().find({ queryKey: ['prometheusMetadata', '/api/prometheus'] });
+    expect(query?.gcTime).toBe(10 * 60 * 1000);
   });
 
   it('treats an empty metric as absent, as a blank search is', async () => {

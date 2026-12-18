@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from 'react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export const SMTPAuthTypes = ['CRAM-MD5', 'PLAIN', 'LOGIN', 'NO_AUTHENTICATION'] as const;
 
@@ -69,7 +69,7 @@ export const useAlertConfiguration = ({
   alertConfiguration: PromiseResult<AlertConfiguration>;
   logs: PromiseResult<AlertStoreLogLine[]>;
 } => {
-  const { data, status } = useQuery({
+  const configurationQuery = useQuery({
     queryKey: ['alertConfiguration'],
     queryFn: () => {
       return alertConfigurationStore.getAlertConfiguration();
@@ -100,11 +100,11 @@ export const useAlertConfiguration = ({
     };
   }
 
-  if (status === 'loading' || status === 'idle') {
+  if (configurationQuery.isPending) {
     return { alertConfiguration: { status: 'loading' }, logs };
   }
 
-  if (status === 'error') {
+  if (configurationQuery.isError) {
     return {
       alertConfiguration: {
         status: 'error',
@@ -116,7 +116,7 @@ export const useAlertConfiguration = ({
   }
 
   return {
-    alertConfiguration: { status: 'success', value: data },
+    alertConfiguration: { status: 'success', value: configurationQuery.data },
     logs: logs,
   };
 };
@@ -152,9 +152,9 @@ export const useEditAlertConfiguration = ({
       return alertConfigurationStore.putAlertConfiguration(alertConfiguration);
     },
     onSuccess: (_, alertConfiguration) => {
-      queryClient.refetchQueries(['alertstorelogs']);
+      queryClient.refetchQueries({ queryKey: ['alertstorelogs'] });
       queryClient.setQueryData<AlertStoreLogLine[]>(['alertstoretestlogs'], []);
-      queryClient.setQueriesData<AlertConfiguration>(['alertConfiguration'], alertConfiguration);
+      queryClient.setQueriesData<AlertConfiguration>({ queryKey: ['alertConfiguration'] }, alertConfiguration);
     },
   });
 
@@ -191,8 +191,8 @@ export const useTestAlertConfiguration = ({
     },
     onSuccess: () => {
       testDateRef.current = new Date();
-      queryClient.refetchQueries(['alertstoretestlogs']);
-      queryClient.refetchQueries(['testAlertConfiguration']);
+      queryClient.refetchQueries({ queryKey: ['alertstoretestlogs'] });
+      queryClient.refetchQueries({ queryKey: ['testAlertConfiguration'] });
       setIsTestInProgress(true);
     },
   });

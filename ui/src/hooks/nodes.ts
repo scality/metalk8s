@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useMutation, useQuery } from 'react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
 import { useConfig } from '../FederableApp';
 import { API_STATUS_NOT_READY, API_STATUS_READY, API_STATUS_UNKNOWN, REFRESH_TIMEOUT } from '../constants';
