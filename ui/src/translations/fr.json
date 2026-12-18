@@ -76,6 +76,7 @@
   "no_searched_volume_found": "Aucun volume correspondant à la recherche",
   "volume_type": "Type de Volume",
   "volume_size": "Capacité du volume",
+  "volume_size_unit": "Unité de capacité du volume",
   "device_path": "Chemin du disque",
   "vg_name": "Nom du Volume Group",
   "force_lvcreate": "Forcer la création du LV",

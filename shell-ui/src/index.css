@@ -8,6 +8,8 @@ html {
 body {
   margin: 0;
   padding: 0;
+  /* Kept from the rule @scality/core-ui dropped from its stylesheet, so text without its own size renders as before. */
+  font-size: max(14px, 0.972vw);
   font-family:
     "Lato", -apple-system, BlinkMacSystemFont, "Segoe UI", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans",
     "Helvetica Neue", sans-serif;

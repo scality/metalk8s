@@ -245,17 +245,17 @@ Cypress.Commands.add('fillVolumeCreationForm', (volume_type) => {
   cy.get('input[name=name]').type(VOLUME_NAME);
 
   // Force click is because the input element is not visiable
-  cy.findByRole('listbox', { name: /select a node/i }).click({ force: true });
+  cy.findByRole('combobox', { name: /^node/i }).click({ force: true });
 
   cy.findByRole('option', { name: new RegExp(`${NODE_NAME}`, 'i') }).click();
 
-  cy.findByRole('listbox', { name: /select a storage class/i }).click({
+  cy.findByRole('combobox', { name: /^storage class/i }).click({
     force: true,
   });
 
   cy.findByRole('option', { name: new RegExp(`${STORAGECLASS}`, 'i') }).click();
 
-  cy.findByRole('listbox', { name: /Select a type of volume/i }).click({
+  cy.findByRole('combobox', { name: /^type/i }).click({
     force: true,
   });
 

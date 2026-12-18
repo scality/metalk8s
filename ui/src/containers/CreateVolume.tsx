@@ -507,6 +507,9 @@ const CreateVolume = (props) => {
 
                   <Select
                     id="selectedUnit"
+                    aria-label={intl.formatMessage({
+                      id: 'volume_size_unit',
+                    })}
                     // @ts-expect-error - FIXME when you are working on it
                     name="selectedUnit"
                     size="1/3"
