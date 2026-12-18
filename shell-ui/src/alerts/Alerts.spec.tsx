@@ -2,16 +2,15 @@ import './index';
 import packageJson from '../../package.json';
 const { version } = packageJson;
 import { render } from '@testing-library/react';
-import { QueryClient } from 'react-query';
-import { renderHook } from '@testing-library/react-hooks';
+import { act, renderHook } from '@testing-library/react-hooks';
 import { setupServer } from 'msw/node';
 import { rest } from 'msw';
 import { afterAll, beforeAll, jest } from '@jest/globals';
-import { createContext, useContext } from 'react';
-import { useQuery } from 'react-query';
 import AlertProvider from './AlertProvider';
 import { useAlerts } from './alertHooks';
-import { QueryClientProvider } from '../QueryClientProvider';
+import { createTestQueryClients, TestQueryClientsProvider } from '../__TESTS__/queryClients';
+import type { ReactNode } from 'react';
+import { defaultScheduler, notifyManager } from '@tanstack/react-query';
 const testService = 'http://10.0.0.1/api/alertmanager';
 const alerts = [
   {
@@ -106,7 +105,6 @@ const server = setupServer(
   }),
 );
 describe('alerts', () => {
-  jest.useFakeTimers();
   beforeAll(() =>
     server.listen({
       onUnhandledRequest: 'error',
@@ -116,30 +114,143 @@ describe('alerts', () => {
   it('should export a renderable AlertProvider', () => {
     //E
     const { queryByText } = render(
-      <QueryClientProvider client={new QueryClient()}>
+      <TestQueryClientsProvider>
         <AlertProvider alertManagerUrl={testService}>test</AlertProvider>
-      </QueryClientProvider>,
+      </TestQueryClientsProvider>,
     );
     //V
     expect(queryByText('test')).toBeInTheDocument();
   });
-  it('should retrieve expected alert', async () => {
-    //S
-    const queryClient = new QueryClient();
-
-    const wrapper = ({ children }) => (
-      <QueryClientProvider client={queryClient}>
-        <AlertProvider alertManagerUrl={testService}>{children}</AlertProvider>
-      </QueryClientProvider>
-    );
-
-    //E
-    const { result, waitForNextUpdate } = renderHook(() => useAlerts(), {
-      wrapper,
+  const renderUseAlerts = (clients = createTestQueryClients()) =>
+    renderHook(() => useAlerts(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <TestQueryClientsProvider clients={clients}>
+          <AlertProvider alertManagerUrl={testService}>{children}</AlertProvider>
+        </TestQueryClientsProvider>
+      ),
     });
+
+  it('should retrieve expected alert', async () => {
+    //E
+    const { result, waitForNextUpdate } = renderUseAlerts();
     await waitForNextUpdate();
     //V
     expect(result.current.alerts.map((alert) => alert.originalAlert)).toStrictEqual(alerts);
+  });
+
+  it('keeps the react-query 3 status fields that federated apps read', async () => {
+    const { result, waitForNextUpdate } = renderUseAlerts();
+    await waitForNextUpdate();
+
+    expect(result.current).toMatchObject({
+      status: 'success',
+      isSuccess: true,
+      isLoading: false,
+      isIdle: false,
+    });
+    expect(result.current).not.toHaveProperty('isPending');
+    expect(result.current).not.toHaveProperty('data');
+  });
+
+  it('leaves the alerts readable from the react-query 3 client the MCP tools receive', async () => {
+    const clients = createTestQueryClients();
+    const { waitForNextUpdate } = renderUseAlerts(clients);
+    await waitForNextUpdate();
+
+    const state = clients.queryClient.getQueryState<{ originalAlert: unknown }[]>(['activeAlerts']);
+    expect(state?.dataUpdateCount).toBeGreaterThan(0);
+    expect(state?.data?.map((alert) => alert.originalAlert)).toStrictEqual(alerts);
+  });
+
+  // The retry back-off (1 s, 2 s, 4 s) and the 5-minute garbage collection run on a fake clock.
+  describe('on a fake clock', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
+      notifyManager.setScheduler(queueMicrotask);
+    });
+    afterEach(() => {
+      notifyManager.setScheduler(defaultScheduler);
+      jest.useRealTimers();
+    });
+
+    const advanceUntil = async (done: () => boolean) => {
+      for (let i = 0; i < 1000 && !done(); i++) {
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(10);
+        });
+      }
+      expect(done()).toBe(true);
+    };
+
+    const failWith = (status: number) => {
+      const calls = { count: 0 };
+      server.use(
+        rest.get(`${testService}/api/v2/alerts`, (req, res, ctx) => {
+          calls.count += 1;
+          return res(ctx.status(status));
+        }),
+      );
+      return calls;
+    };
+
+    it('reports a failed fetch as an error, keeping the initial empty alert list', async () => {
+      failWith(500);
+
+      const { result } = renderUseAlerts();
+
+      await advanceUntil(() => result.current.status === 'error');
+      expect(result.current).toMatchObject({ isError: true, isLoading: false, isIdle: false });
+      expect((result.current as { data?: unknown }).data).toEqual([]);
+    });
+
+    it('leaves the Alertmanager error readable from the react-query 3 client, after 3 retries', async () => {
+      const calls = failWith(403);
+      const clients = createTestQueryClients();
+
+      const { result } = renderUseAlerts(clients);
+      await advanceUntil(() => result.current.status === 'error');
+
+      const state = clients.queryClient.getQueryState(['activeAlerts']);
+      expect(state?.status).toBe('error');
+      expect((state?.error as Error).message).toBe('Alert manager responded with 403');
+      expect(calls.count).toBe(4);
+    });
+
+    it('retries a transient Alertmanager failure without ever putting either cache in error', async () => {
+      let calls = 0;
+      server.use(
+        rest.get(`${testService}/api/v2/alerts`, (req, res, ctx) => {
+          calls += 1;
+          return calls === 1 ? res(ctx.status(503)) : res(ctx.json(alerts));
+        }),
+      );
+      const clients = createTestQueryClients();
+      const v3Statuses: string[] = [];
+      clients.queryClient.getQueryCache().subscribe(() => {
+        const status = clients.queryClient.getQueryState(['activeAlerts'])?.status;
+        if (status) v3Statuses.push(status);
+      });
+
+      const { result } = renderUseAlerts(clients);
+      await advanceUntil(
+        () => clients.queryClient.getQueryState(['activeAlerts'])?.status === 'success' && result.current.isSuccess,
+      );
+
+      expect(calls).toBe(2);
+      expect(v3Statuses).not.toContain('error');
+      expect(result.current.isError).toBe(false);
+    });
+
+    it('keeps the alerts in the react-query 3 cache past its 5-minute garbage collection, with no observer', async () => {
+      const clients = createTestQueryClients();
+      const { unmount } = renderUseAlerts(clients);
+      await advanceUntil(() => !!clients.queryClient.getQueryState(['activeAlerts'])?.dataUpdateCount);
+      unmount();
+
+      jest.advanceTimersByTime(10 * 60 * 1000);
+
+      expect(clients.queryClient.getQueryState(['activeAlerts'])?.dataUpdateCount).toBe(1);
+    });
   });
   afterAll(() => server.close());
 });
