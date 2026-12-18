@@ -6,6 +6,31 @@
 {%- for env, archive in available.items() %}
   {%- if env not in desired %}
     {%- set ns.found_archives_to_remove = true %}
+    {%- if archive.oci %}
+
+{#- `metalk8s.orchestrate.archives.unclaimed` deleted its SolutionArchive, so
+    each agent unmounts the ISO and removes its mount point. Salt only removes
+    the copy it made, which no agent claims anymore. #}
+
+      {#- A dry-run deletes nothing, so no agent unmounts anything #}
+      {%- if not opts.get("test") %}
+
+Wait for the registry node agent to unmount '{{ archive.path }}':
+  file.not_exists:
+    - name: {{ archive.path }}
+    - retry:
+        attempts: 24
+        interval: 5
+    - require_in:
+      - file: Remove '{{ archive.archive }}'
+
+      {%- endif %}
+
+Remove '{{ archive.archive }}':
+  file.absent:
+    - name: {{ archive.archive }}
+
+    {%- else %}
 
 Unmount '{{ archive.iso }}' from '{{ archive.path }}':
   mount.unmounted:
@@ -34,6 +59,7 @@ Ensure mountpoint '{{ archive.path }}' is empty:
     - require:
       - file: Remove archive mountpoint '{{ archive.path }}'
 
+    {%- endif %}
   {%- endif %}
 {%- endfor %}
 

@@ -274,6 +274,12 @@ metalk8s:
                             topologyKey: kubernetes.io/hostname
 
   archives:
+    files:
+      solution-archive.yaml.j2:
+        _cases:
+          "From metalk8s.orchestrate.archives.claimed":
+            extra_context:
+              version: "136.0.0"
     mounted.sls:
       _cases:
         "Single MetalK8s archive (default)": {}
@@ -283,6 +289,12 @@ metalk8s:
               archives:
                 - /srv/scality/releases/metalk8s-123.0.0.iso
                 - /directory-archive
+        "With an additional legacy archive":
+          pillar_overrides:
+            metalk8s:
+              archives:
+                - /srv/scality/releases/metalk8s-123.0.0.iso
+                - /legacy-archive.iso
         "Without any archives configured":
           pillar_overrides:
             metalk8s:
@@ -290,12 +302,29 @@ metalk8s:
     unmounted.sls:
       _cases:
         "Nothing to unmount (default)": {}
-        "One extra archive to unmount":
+        "One extra archive to release from the registry":
+          pillar_overrides:
+            __TEST_INTERNAL__:
+              extra_mounted_archive: &oci_extra_mounted_archive
+                path: /srv/scality/metalk8s/solutions/metalk8s/1.2.3
+                iso: /srv/scality/metalk8s/archives/metalk8s-1.2.3.iso
+                archive: /srv/scality/metalk8s/archives/metalk8s-1.2.3.iso
+                oci: True
+        "Dry-run, one extra archive to release from the registry":
+          pillar_overrides:
+            __TEST_INTERNAL__:
+              extra_mounted_archive: *oci_extra_mounted_archive
+          extra_context:
+            opts:
+              test: True
+        "One extra legacy archive to unmount":
           pillar_overrides:
             __TEST_INTERNAL__:
               extra_mounted_archive:
-                path: /srv/scality/extra
+                path: /srv/scality/metalk8s-1.2.3
                 iso: /extra.iso
+                archive: null
+                oci: False
 
   backup:
     deployed:
@@ -594,6 +623,58 @@ metalk8s:
         "Compact cluster": &orch_compact_arch
           mode: master
           architecture: compact
+
+    archives:
+      claimed.sls:
+        _cases:
+          "One ISO to claim (default)":
+            mode: master
+            pillar_overrides: &orch_archives_pillar
+              orchestrate:
+                versions:
+                  - "136.0.0"
+          "Two ISOs to claim":
+            mode: master
+            pillar_overrides:
+              orchestrate:
+                versions:
+                  - "136.0.1"
+                  - "136.0.0"
+          "No ISO to claim":
+            mode: master
+            pillar_overrides:
+              orchestrate:
+                versions: []
+          "Dry-run, nothing to wait for":
+            pillar_overrides: *orch_archives_pillar
+            extra_context:
+              opts:
+                test: True
+      served.sls:
+        _cases:
+          "One ISO to wait for (default)":
+            mode: master
+            pillar_overrides: *orch_archives_pillar
+          "No ISO to wait for":
+            mode: master
+            pillar_overrides:
+              orchestrate:
+                versions: []
+          "Dry-run, nothing to wait for":
+            pillar_overrides: *orch_archives_pillar
+            extra_context:
+              opts:
+                test: True
+      unclaimed.sls:
+        _cases:
+          "One ISO to unclaim (default)":
+            mode: master
+            pillar_overrides: *orch_archives_pillar
+          "No ISO to unclaim":
+            mode: master
+            pillar_overrides:
+              orchestrate:
+                versions: []
 
     backup:
       files:
