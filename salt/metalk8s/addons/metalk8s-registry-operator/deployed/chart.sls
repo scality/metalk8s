@@ -1,7 +1,6 @@
 #!jinja | metalk8s_kubernetes
 
 {%- from "metalk8s/map.jinja" import repo with context %}
-{%- from "metalk8s/repo/macro.sls" import build_image_name with context %}
 
 
 
@@ -276,6 +275,20 @@ spec:
                         type: string
                     required:
                     - name
+                    type: object
+                  garbageCollector:
+                    description: GarbageCollector is the specification of the registry
+                      node agent garbage collector.
+                    properties:
+                      disable:
+                        default: false
+                        description: |-
+                          Disable stops the garbage collector, for example to store an ISO file
+                          before its NodeSolutionArchive exists. A change restarts all agent pods.
+                          When enabled again, it removes the ISO files with no NodeSolutionArchive.
+                        type: boolean
+                    required:
+                    - disable
                     type: object
                   image:
                     description: Image is the specification of the registry node agent
@@ -1575,8 +1588,7 @@ spec:
         - --webhook-port=9443
         command:
         - /manager
-        image: '{% endraw -%}{{ build_image_name("metalk8s-registry-operator", False)
-          }}{%- raw %}:v0.0.1-alpha.7'
+        image: ghcr.io/scality/metalk8s-registry-operator:v0.0.1-alpha.8
         livenessProbe:
           httpGet:
             path: /healthz

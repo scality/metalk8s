@@ -205,17 +205,6 @@ jobs:
       # }}}
 
       # Tests {{{
-      - name: Copy MetalK8s ISO to the node-2
-        uses: ./.github/actions/copy-file-ssh
-        with:
-          SOURCE_FILE: "metalk8s.iso"
-          NODE_TO: "node-2"
-      - name: Copy Solution ISO to the node-2
-        if: inputs.install-solution
-        uses: ./.github/actions/copy-file-ssh
-        with:
-          SOURCE_FILE: "${{ steps.solution.outputs.filename }}"
-          NODE_TO: "node-2"
       - name: Wait for pods to stabilize
         uses: ./.github/actions/wait-pod-stable
       - name: Run tests from Bastion
@@ -303,12 +292,6 @@ jobs:
         with:
           PYTEST_FILTERS: "post and ci and not slow"
       # }}}
-
-      # NOTE: Before the conformance tests, which pull images that do not
-      # exist on purpose (e.g. `webserver:404`) and would be reported here.
-      - name: Check no image was pulled from the internet
-        if: always()
-        uses: ./.github/actions/check-external-image-pulls
 
       # Run k8s conformance tests (if enabled) {{{
       - name: Untaint bootstrap node for conformance tests

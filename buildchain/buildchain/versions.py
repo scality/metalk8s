@@ -12,7 +12,7 @@ import json
 
 from collections import namedtuple
 from pathlib import Path
-from typing import Any, cast, Dict, NamedTuple, Optional, Tuple
+from typing import Any, cast, Dict, List, NamedTuple, Optional, Tuple
 
 Image = namedtuple("Image", ("name", "version", "digest"))
 
@@ -256,6 +256,11 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
         digest=None,
     ),
     Image(
+        name="metalk8s-boot-cache-bootstrap",
+        version=VERSION,
+        digest=None,
+    ),
+    Image(
         name="metalk8s-keepalived",
         version=VERSION,
         digest=None,
@@ -340,13 +345,13 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="metalk8s-registry-node-agent",
-        version="v0.0.1-alpha.14",
-        digest="sha256:ebd7cbe53e37a01c4dd0528970825dccb8fbac1962088626f1d7c8d1cdac3b7f",
+        version="v0.0.1-alpha.16",
+        digest="sha256:3eca54e5bf375ff025d064dd84f0f1cede9a8e5656afff7608163347f5c62236",
     ),
     Image(
         name="metalk8s-registry-operator",
-        version="v0.0.1-alpha.7",
-        digest="sha256:59020ca1a5bea35f4bc956f2970c34c9f4dfc7af2828d199b1a11b10e19371c2",
+        version="v0.0.1-alpha.8",
+        digest="sha256:c04efe718a7ed0e12105d718b660daeb74e72788e992f2c5fc032c1107c70795",
     ),
     Image(
         name="disk-management-agent",
@@ -360,8 +365,8 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="image-cache-agent",
-        version="v0.1.0-alpha.2",
-        digest="sha256:a7f7c2c188acd2820618ff524b7183c27da7ec8cfa1f2878856364ea32c622ad",
+        version="v0.1.0",
+        digest="sha256:ffca68ad4a661e12863661c5ab2e736c3548cf1dca377f6bbd7813ce0761e2b5",
     ),
     Image(
         name="node-warden-operator",
@@ -371,6 +376,133 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
 )
 
 CONTAINER_IMAGES_MAP = {image.name: image for image in CONTAINER_IMAGES}
+
+# }}}
+# Upstream repositories {{{
+
+# URLs of the main container repositories.
+K8S_REPOSITORY: str = "registry.k8s.io"
+CALICO_REPOSITORY: str = "docker.io/calico"
+COREDNS_REPOSITORY: str = f"{K8S_REPOSITORY}/coredns"
+DEX_REPOSITORY: str = "ghcr.io/dexidp"
+DOCKER_REPOSITORY: str = "docker.io/library"
+FLUENT_REPOSITORY: str = "cr.fluentbit.io/fluent"
+GRAFANA_REPOSITORY: str = "docker.io/grafana"
+INGRESS_REPOSITORY: str = f"{K8S_REPOSITORY}/ingress-nginx"
+KIWIGRID_REPOSITORY: str = "quay.io/kiwigrid"
+KUBE_STATE_METRICS_REPOSITORY: str = f"{K8S_REPOSITORY}/kube-state-metrics"
+NODE_PROBLEM_DETECTOR_REPOSITORY: str = f"{K8S_REPOSITORY}/node-problem-detector"
+PROMETHEUS_ADAPTER_REPOSITORY: str = f"{K8S_REPOSITORY}/prometheus-adapter"
+PROMETHEUS_OPERATOR_REPOSITORY: str = "quay.io/prometheus-operator"
+PROMETHEUS_REPOSITORY: str = "quay.io/prometheus"
+THANOS_REPOSITORY: str = "quay.io/thanos"
+CERT_MANAGER_REPOSITORY: str = "quay.io/jetstack"
+OAUTH2_PROXY_REPOSITORY: str = "quay.io/oauth2-proxy"
+SCALITY_REPOSITORY: str = "ghcr.io/scality"
+# Locally built images are named after it, as published for `shell-ui`.
+METALK8S_REPOSITORY: str = f"{SCALITY_REPOSITORY}/metalk8s"
+
+# Repository each remote image is pulled from.
+IMGS_PER_REPOSITORY: Dict[str, List[str]] = {
+    CALICO_REPOSITORY: [
+        "calico",
+        "calico-node",
+        "calico-third-party-cni-plugins",
+    ],
+    COREDNS_REPOSITORY: [
+        "coredns",
+    ],
+    DEX_REPOSITORY: [
+        "dex",
+    ],
+    DOCKER_REPOSITORY: [
+        "alpine",
+        "nginx",
+    ],
+    FLUENT_REPOSITORY: [
+        "fluent-bit",
+    ],
+    GRAFANA_REPOSITORY: [
+        "grafana",
+        "loki",
+    ],
+    INGRESS_REPOSITORY: [
+        "nginx-ingress-controller",
+    ],
+    K8S_REPOSITORY: [
+        "pause",
+        "etcd",
+        "kube-apiserver",
+        "kube-controller-manager",
+        "kube-proxy",
+        "kube-scheduler",
+    ],
+    KIWIGRID_REPOSITORY: [
+        "k8s-sidecar",
+    ],
+    KUBE_STATE_METRICS_REPOSITORY: [
+        "kube-state-metrics",
+    ],
+    NODE_PROBLEM_DETECTOR_REPOSITORY: [
+        "node-problem-detector",
+    ],
+    PROMETHEUS_ADAPTER_REPOSITORY: [
+        "prometheus-adapter",
+    ],
+    PROMETHEUS_OPERATOR_REPOSITORY: [
+        "prometheus-config-reloader",
+        "prometheus-operator",
+    ],
+    PROMETHEUS_REPOSITORY: [
+        "alertmanager",
+        "node-exporter",
+        "prometheus",
+    ],
+    THANOS_REPOSITORY: [
+        "thanos",
+    ],
+    CERT_MANAGER_REPOSITORY: [
+        "cert-manager-controller",
+        "cert-manager-webhook",
+        "cert-manager-cainjector",
+        "cert-manager-acmesolver",
+    ],
+    OAUTH2_PROXY_REPOSITORY: [
+        "oauth2-proxy",
+    ],
+    SCALITY_REPOSITORY: [
+        "ui-operator",
+        "crl-operator",
+        "disk-management-agent",
+        "file-reflector",
+        "image-cache-agent",
+        "node-warden-operator",
+        "metalk8s-registry-operator",
+        "metalk8s-registry-node-agent",
+        "static-oci-registry",
+    ],
+}
+
+REMOTE_NAMES: Dict[str, str] = {
+    "calico-node": "node",
+    "calico-third-party-cni-plugins": "third-party-cni-plugins",
+    "nginx-ingress-controller": "controller",
+}
+
+
+def image_fullname(name: str) -> str:
+    """Return the full name of an image, without its tag.
+
+    This is the upstream name, registry host included: nodes refer to every
+    image by it, and the cluster registry serves it from the ISO.
+    """
+    if CONTAINER_IMAGES_MAP[name].digest is None:
+        return f"{METALK8S_REPOSITORY}/{name}"
+    repository = next(
+        repo for repo, images in IMGS_PER_REPOSITORY.items() if name in images
+    )
+    return f"{repository}/{REMOTE_NAMES.get(name, name)}"
+
 
 # }}}
 
@@ -502,10 +634,10 @@ PREBUILT_RPMS: Tuple[PrebuiltRPM, ...] = (
         name="containerd-image-preload",
         repo="scality",
         source="scality/image-cache",
-        tag="v0.1.0-alpha.2",
+        tag="v0.1.0",
         sha256={
-            "8": "606bd150f7768823b789b6f02ee916c1442bb8bc3ed12728c38b968ad7af3d19",
-            "9": "31a317ebe27548dddf389ad9dcc954713682ee16176a5639a55e719f75d59bae",
+            "8": "3879078396ea59c08fc228532e74dcd5fa60ee6ab3eb64af6dd097c2b649e61f",
+            "9": "76a6def384258662c5078b4f69e7f23a8c556c8d909d3370ec752f04bc90ed78",
         },
     ),
     # Fills the image cache at bootstrap and at join. A static binary, it
@@ -514,10 +646,10 @@ PREBUILT_RPMS: Tuple[PrebuiltRPM, ...] = (
         name="imagecachectl",
         repo="scality",
         source="scality/image-cache",
-        tag="v0.1.0-alpha.2",
+        tag="v0.1.0",
         sha256={
-            "8": "31941e9c4019481eea7d07286f6334b2ff778179b75cc39d2414f6f3179260cd",
-            "9": "bfc28af473859468b95beb581aafcf3474aea55ae3bc86fa57a03796007f1fb5",
+            "8": "62c34b591cd7a33b8b85584f5ce17e7b4c7022eb6ac1d146760fb48a94d124e8",
+            "9": "5116faf2a8e33ebd4565a30796c6312593568386f0157c76ff33b5f3b5de837c",
         },
         arch="x86_64",
     ),
@@ -638,6 +770,9 @@ SALT_VERSIONS_JSON = {
         }
         for os in ["centos", "rocky", "redhat"]
     },
-    "images": {img.name: {"version": img.version} for img in CONTAINER_IMAGES},
+    "images": {
+        img.name: {"version": img.version, "image": image_fullname(img.name)}
+        for img in CONTAINER_IMAGES
+    },
     "metalk8s": {"version": VERSION},
 }

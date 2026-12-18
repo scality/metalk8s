@@ -1,0 +1,6 @@
+kind: Enhanced
+body: A fresh install now pulls every MetalK8s image from the cluster registry, by its upstream name, through the containerd mirror configuration the registry operator writes on each node. The bootstrap copies the ISO into the registry node agent's archives directory and declares it with a `SolutionArchive`; Salt reads it where the agent mounts it, `/srv/scality/metalk8s/solutions/metalk8s/<version>`, instead of `/srv/scality/metalk8s-<version>`. A joining node and the image cache agent pull their boot caches from the registry over TLS. The registry operator moves to v0.0.1-alpha.8 (node agent v0.0.1-alpha.16) and image-cache to v0.1.0.
+time: 2026-12-11T08:33:59.886299624Z
+custom:
+    CommentId: "7614742086"
+    Pull: "5265"
