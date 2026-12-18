@@ -85,15 +85,25 @@ _set_env() {
     fi
 }
 
+# A dry-run leaves the bootstrap configuration alone, as
+# `metalk8s.configure_archive` has no test mode
 _add_archives() {
     for archive; do
-        $SALT_CALL metalk8s.configure_archive "$archive"
+        if [[ $DRY_RUN == True ]]; then
+            $SALT_CALL metalk8s.archive_info_from_product_txt "$archive"
+        else
+            $SALT_CALL metalk8s.configure_archive "$archive"
+        fi
     done
 }
 
 _remove_archives() {
     for archive; do
-        $SALT_CALL metalk8s.configure_archive "$archive" remove=True
+        if [[ $DRY_RUN == True ]]; then
+            echo "Would remove '$archive' from the bootstrap configuration"
+        else
+            $SALT_CALL metalk8s.configure_archive "$archive" remove=True
+        fi
     done
 }
 
