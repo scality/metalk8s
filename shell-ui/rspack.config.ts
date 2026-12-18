@@ -178,6 +178,10 @@ const config: Configuration = {
           singleton: true,
           eager: true,
         },
+        '@tanstack/react-query': {
+          singleton: true,
+          eager: true,
+        },
         'react-router': {
           singleton: true,
           eager: true,
