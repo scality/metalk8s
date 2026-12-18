@@ -148,6 +148,7 @@ function InternalApp() {
         loadShareModule('react-router'),
         loadShareModule('react-router-dom'),
         loadShareModule('react-query'),
+        loadShareModule('@tanstack/react-query'),
         loadShareModule('styled-components'),
         loadShareModule('@scality/module-federation'),
       ]);
