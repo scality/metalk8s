@@ -1,27 +1,29 @@
 import { setupServer } from 'msw/node';
 import { rest } from 'msw';
 import { renderHook } from '@testing-library/react-hooks';
-import { QueryClient } from 'react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UIListProvider, useDeployedApps } from './UIListProvider';
-import { QueryClientProvider } from '../QueryClientProvider';
 const testService = 'http://10.0.0.1/uilist.json';
 const testLocalUI = {
   kind: 'test-ui',
   name: 'test.local',
   version: '1.0.0',
   url: 'http://test.local.test',
+  appHistoryBasePath: '',
 };
 const testEuWestUI = {
   kind: 'test-ui',
   name: 'test.eu-west',
   version: '1.0.0',
   url: 'http://test.eu-west.test',
+  appHistoryBasePath: '',
 };
 const anotherUI = {
   kind: 'another-ui',
   name: 'another.eu-west',
   version: '1.0.0',
   url: 'http://another.eu-west.test',
+  appHistoryBasePath: '',
 };
 const uis = [testLocalUI, testEuWestUI, anotherUI];
 const server = setupServer(
@@ -30,7 +32,6 @@ const server = setupServer(
   }),
 );
 describe('useDeployedApps', () => {
-  jest.useFakeTimers();
   beforeAll(() =>
     server.listen({
       onUnhandledRequest: 'error',

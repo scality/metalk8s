@@ -7,10 +7,10 @@ import { ToastProvider } from '@scality/core-ui/dist/components/toast/ToastProvi
 import { FederatedComponent, FederatedComponentProps, SolutionUI } from '@scality/module-federation';
 import React, { useEffect, useMemo } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
+import { useQuery } from '@tanstack/react-query';
 import { BrowserRouter, Route } from 'react-router';
 
 import { loadShare } from '@module-federation/enhanced/runtime';
-import { useQuery } from 'react-query';
 import { AuthConfigProvider, useAuthConfig } from './auth/AuthConfigProvider';
 import { AuthProvider } from './auth/AuthProvider';
 import { FirstTimeLoginProvider } from './auth/FirstTimeLoginProvider';
@@ -44,7 +44,6 @@ const mockLoadShare: typeof loadShare = () => {
   return Promise.resolve(false);
 };
 const loadShareModule = process.env.NODE_ENV === 'test' ? mockLoadShare : loadShare;
-
 
 export type FederatedAppProps = {
   shellHooks: ShellHooks;
@@ -163,9 +162,7 @@ function InternalApp() {
         <FirstTimeLoginProvider>
           <NotificationCenterProvider>
             <GuardianDrawerProvider>
-              {(status === 'idle' || status === 'loading') && (
-                <Loader size="massive" centered={true} aria-label="loading" />
-              )}
+              {status === 'pending' && <Loader size="massive" centered={true} aria-label="loading" />}
               {status === 'error' && <ErrorPage500 data-cy="sc-error-page500" />}
               {status === 'success' && (
                 <RoutePatternProvider>
