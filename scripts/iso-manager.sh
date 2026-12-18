@@ -95,9 +95,9 @@ _set_env() {
 _add_archives() {
     for archive; do
         if [[ $DRY_RUN == True ]]; then
-            $SALT_CALL metalk8s.archive_info_from_product_txt "$archive"
+            $SALT_CALL metalk8s.archive_info_from_product_txt "$archive" || return
         else
-            $SALT_CALL metalk8s.configure_archive "$archive"
+            $SALT_CALL metalk8s.configure_archive "$archive" || return
         fi
     done
 }
@@ -107,7 +107,7 @@ _remove_archives() {
         if [[ $DRY_RUN == True ]]; then
             echo "Would remove archive '$archive'"
         else
-            $SALT_CALL metalk8s.configure_archive "$archive" remove=True
+            $SALT_CALL metalk8s.configure_archive "$archive" remove=True || return
         fi
     done
 }
@@ -149,50 +149,52 @@ _removed_versions() {
         | cut -d' ' -f2-
 }
 
+# `run` calls a step with errexit off: return at the first failed command, as
+# the next one must not run, e.g. copy an ISO no registry node agent claims.
 _configure_archives() {
     local versions
     # Claim the ISOs to import first: a registry node agent deletes any
     # archive copied to its archives directory that no NodeSolutionArchive
     # claims
     echo "Claiming archives..."
-    versions=$(_registry_versions "${ARCHIVES_ADD[@]}")
+    versions=$(_registry_versions "${ARCHIVES_ADD[@]}") || return
     _salt_master_exec salt-run state.orchestrate \
         metalk8s.orchestrate.archives.claimed \
         saltenv="$SALTENV" \
         pillar="{'orchestrate': {'versions': $versions}}" \
-        test="$DRY_RUN"
+        test="$DRY_RUN" || return
     # Mount archives, and copy the ISOs to import
     echo "Mounting archives..."
     $SALT_CALL state.sls metalk8s.archives.mounted \
         saltenv="$SALTENV" test=$DRY_RUN \
         pillar="{'metalk8s': {'import': $(_list "${ARCHIVES_ADD[@]}")}}" \
-        --retcode-passthrough
+        --retcode-passthrough || return
     echo "Waiting for the registry to serve archives..."
     _salt_master_exec salt-run state.orchestrate \
         metalk8s.orchestrate.archives.served \
         saltenv="$SALTENV" \
         pillar="{'orchestrate': {'versions': $versions}}" \
-        test="$DRY_RUN"
+        test="$DRY_RUN" || return
     # Release the removed archives the OCI registry serves from the registry
     # node agents, which unmount them and delete their copy, before the next
     # steps drop them from the configuration
     echo "Releasing archives..."
-    versions=$(_removed_versions "${ARCHIVES_RM[@]}")
+    versions=$(_removed_versions "${ARCHIVES_RM[@]}") || return
     _salt_master_exec salt-run state.orchestrate \
         metalk8s.orchestrate.archives.unclaimed \
         saltenv="$SALTENV" \
         pillar="{'orchestrate': {'versions': $versions}}" \
-        test="$DRY_RUN"
+        test="$DRY_RUN" || return
     # Configure repos
     # The minion's local mode lists the saltenvs of the archives the mount
     # step found: list them again, now that the imported ISOs have their copy
     # and the released ones have none
     $SALT_CALL state.sls metalk8s.salt.minion.local saltenv="$SALTENV" \
-        test="$DRY_RUN" --retcode-passthrough
+        test="$DRY_RUN" --retcode-passthrough || return
     salt_envs=$(salt-call --out txt slsutil.renderer \
         string="{{ salt.metalk8s.get_archives().keys() | join(' ') }}" \
-        | cut -d' ' -f2-)
-    [[ -z $salt_envs ]] && die "Cannot detect archives envs"
+        | cut -d' ' -f2-) || return
+    [[ -n $salt_envs ]] || die "Cannot detect archives envs" || return
     for salt_env in $salt_envs; do
         echo "Configuring archive $salt_env..."
         $SALT_CALL --local state.sls metalk8s.archives.configured \
@@ -207,15 +209,15 @@ _configure_archives() {
                 } \
             }" \
             test="$DRY_RUN" \
-            --retcode-passthrough
+            --retcode-passthrough || return
     done
     # Make the new version available
     echo "Making new versions available"
     $SALT_CALL state.sls metalk8s.archives saltenv="$SALTENV" test="$DRY_RUN" \
-        --retcode-passthrough
+        --retcode-passthrough || return
     # Unmount the legacy archives removed
     $SALT_CALL state.sls metalk8s.archives.unmounted test="$DRY_RUN" \
-        --retcode-passthrough
+        --retcode-passthrough || return
 }
 
 _check_config() {
