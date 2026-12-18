@@ -90,9 +90,9 @@ _set_env() {
 _add_archives() {
     for archive; do
         if [[ $DRY_RUN == True ]]; then
-            $SALT_CALL metalk8s.archive_info_from_product_txt "$archive"
+            $SALT_CALL metalk8s.archive_info_from_product_txt "$archive" || return
         else
-            $SALT_CALL metalk8s.configure_archive "$archive"
+            $SALT_CALL metalk8s.configure_archive "$archive" || return
         fi
     done
 }
@@ -102,7 +102,7 @@ _remove_archives() {
         if [[ $DRY_RUN == True ]]; then
             echo "Would remove '$archive' from the bootstrap configuration"
         else
-            $SALT_CALL metalk8s.configure_archive "$archive" remove=True
+            $SALT_CALL metalk8s.configure_archive "$archive" remove=True || return
         fi
     done
 }
@@ -122,33 +122,35 @@ _registry_versions() {
         | cut -d' ' -f2-
 }
 
+# `run` calls a step with errexit off: return at the first failed command, as
+# the next one must not run, e.g. copy an ISO no registry node agent claims.
 _configure_archives() {
     local versions
     # Claim archives first: a registry node agent deletes any archive copied
     # to its archives directory that no NodeSolutionArchive claims
     echo "Claiming archives..."
     versions=$(_registry_versions \
-        "salt.metalk8s.get_archives().values() | selectattr('iso')")
+        "salt.metalk8s.get_archives().values() | selectattr('iso')") || return
     _salt_master_exec salt-run state.orchestrate \
         metalk8s.orchestrate.archives.claimed \
         saltenv="$SALTENV" \
         pillar="{'orchestrate': {'versions': $versions}}" \
-        test="$DRY_RUN"
+        test="$DRY_RUN" || return
     # Mount archives
     echo "Mounting archives..."
     $SALT_CALL state.sls metalk8s.archives.mounted \
         saltenv="$SALTENV" test=$DRY_RUN \
-        --retcode-passthrough
+        --retcode-passthrough || return
     echo "Waiting for the registry to serve archives..."
     _salt_master_exec salt-run state.orchestrate \
         metalk8s.orchestrate.archives.served \
         saltenv="$SALTENV" \
         pillar="{'orchestrate': {'versions': $versions}}" \
-        test="$DRY_RUN"
+        test="$DRY_RUN" || return
     # Configure repos
     salt_envs=$(salt-call --out txt slsutil.renderer \
         string="{{ salt.metalk8s.get_archives().keys() | join(' ') }}" \
-        | cut -d' ' -f2-)
+        | cut -d' ' -f2-) || return
     [[ -z $salt_envs ]] && die "Cannot detect archives envs"
     for salt_env in $salt_envs; do
         echo "Configuring archive $salt_env..."
@@ -164,24 +166,24 @@ _configure_archives() {
                 } \
             }" \
             test="$DRY_RUN" \
-            --retcode-passthrough
+            --retcode-passthrough || return
     done
     # Make the new version available
     echo "Making new versions available"
     $SALT_CALL state.sls metalk8s.archives saltenv="$SALTENV" test="$DRY_RUN" \
-        --retcode-passthrough
+        --retcode-passthrough || return
     # Release the archives removed from the configuration from the registry
     # node agents, then unmount them
     versions=$(_registry_versions "salt.metalk8s.get_mounted_archives() \
         | dictsort | rejectattr('0', 'in', salt.metalk8s.get_archives()) \
-        | map(attribute='1')")
+        | map(attribute='1')") || return
     _salt_master_exec salt-run state.orchestrate \
         metalk8s.orchestrate.archives.unclaimed \
         saltenv="$SALTENV" \
         pillar="{'orchestrate': {'versions': $versions}}" \
-        test="$DRY_RUN"
+        test="$DRY_RUN" || return
     $SALT_CALL state.sls metalk8s.archives.unmounted test="$DRY_RUN" \
-        --retcode-passthrough
+        --retcode-passthrough || return
 }
 
 _check_config() {
