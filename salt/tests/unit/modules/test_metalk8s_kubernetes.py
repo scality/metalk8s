@@ -5,6 +5,8 @@ from unittest.mock import MagicMock, patch
 
 from kubernetes.dynamic.exceptions import ResourceNotFoundError
 from kubernetes.client.rest import ApiException
+import ssl
+from urllib3.exceptions import MaxRetryError, ProtocolError, SSLError
 from parameterized import param, parameterized
 from salt.utils import dictupdate, hashutils
 from salt.exceptions import CommandExecutionError
@@ -456,6 +458,34 @@ class Metalk8sKubernetesTestCase(TestCase, mixins.LoaderModuleMockMixin):
         with patch.object(metalk8s_kubernetes, "update_object", update_obj_mock):
             self.assertEqual(metalk8s_kubernetes.rollout_restart(), "patched !!")
             update_obj_mock.assert_called_once()
+
+    @patch("time.sleep", MagicMock())
+    def test_read_retries_then_succeeds(self):
+        """
+        Tests that `_read` retries a dropped connection
+        """
+        dropped = MaxRetryError(None, "/", reason=SSLError(ssl.SSLEOFError()))
+        func = MagicMock(side_effect=[dropped] * 5 + ["ok"])
+        self.assertEqual(metalk8s_kubernetes._read(func), "ok")
+        self.assertEqual(func.call_count, 6)
+
+    @patch("time.sleep", MagicMock())
+    def test_read_gives_up(self):
+        """
+        Tests that `_read` gives up after 6 attempts
+        """
+        func = MagicMock(side_effect=ProtocolError("dropped"))
+        self.assertRaises(ProtocolError, metalk8s_kubernetes._read, func)
+        self.assertEqual(func.call_count, 6)
+
+    def test_read_no_retry_on_certificate_error(self):
+        """
+        Tests that `_read` does not retry a certificate error
+        """
+        cert_error = SSLError(ssl.SSLCertVerificationError("bad certificate"))
+        func = MagicMock(side_effect=MaxRetryError(None, "/", reason=cert_error))
+        self.assertRaises(MaxRetryError, metalk8s_kubernetes._read, func)
+        func.assert_called_once()
 
     @utils.parameterized_from_cases(YAML_TESTS_CASES["list_objects"])
     def test_list_objects(

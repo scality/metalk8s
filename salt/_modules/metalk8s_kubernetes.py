@@ -13,6 +13,8 @@ from datetime import datetime
 import json
 import logging
 import re
+import ssl
+import time
 
 from salt.exceptions import CommandExecutionError
 from salt.utils import yaml
@@ -28,7 +30,7 @@ except ImportError:
     MISSING_DEPS.append("kubernetes")
 
 try:
-    from urllib3.exceptions import HTTPError
+    from urllib3.exceptions import HTTPError, SSLError
 except ImportError:
     MISSING_DEPS.append("urllib3")
 
@@ -43,6 +45,28 @@ def __virtual__():
         return False, error_msg
 
     return __virtualname__
+
+
+def _read(func, **kwargs):
+    """Call a read-only API method, retrying for about 30s on a dropped
+    connection, e.g. while the apiserver restarts.
+
+    Writes are not retried: after a dropped connection, we cannot know
+    whether they were applied. Neither are certificate errors, which do
+    not go away by retrying.
+    """
+    for _ in range(5):
+        try:
+            return func(**kwargs)
+        except HTTPError as exc:
+            cause = getattr(exc, "reason", None)
+            if isinstance(cause, SSLError) and isinstance(
+                cause.args[0], ssl.SSLCertVerificationError
+            ):
+                raise
+            log.warning("Kubernetes API unreachable, retrying in 5s: %s", exc)
+            time.sleep(5)
+    return func(**kwargs)
 
 
 def _handle_error(exception, action):
@@ -274,7 +298,10 @@ def _object_manipulation_function(action):
         log.debug("Running '%s' with: %s", action, call_kwargs)
 
         try:
-            result = method_func(**call_kwargs)
+            if action == "get":
+                result = _read(method_func, **call_kwargs)
+            else:
+                result = method_func(**call_kwargs)
         except (ApiException, HTTPError) as exc:
             return _handle_error(exc, action)
 
@@ -444,7 +471,7 @@ def list_objects(
         call_kwargs["label_selector"] = label_selector
 
     try:
-        result = api.get(**call_kwargs)
+        result = _read(api.get, **call_kwargs)
     except (ApiException, HTTPError) as exc:
         base_msg = f'Failed to list resources "{apiVersion}/{kind}"'
         if "namespace" in call_kwargs:

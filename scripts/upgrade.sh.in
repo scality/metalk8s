@@ -158,8 +158,10 @@ upgrade_apiservers () {
     # requires the salt-master to compile the `metalk8s_nodes` ext_pillar
     # against the apiserver, and if it is still down the pillar compilation
     # fails and aborts the whole upgrade.
+    # NOTE: `/readyz`, not `/healthz`: while it shuts down, the apiserver
+    # still answers `ok` on `/healthz` but fails `/readyz`.
     "${SALT_CALL}" --local --retcode-passthrough http.wait_for_successful_query \
-        https://127.0.0.1:7443/healthz \
+        https://127.0.0.1:7443/readyz \
         verify_ssl=False status=200 match="ok" wait_for=300 request_interval=5
 
     SALT_MASTER_CALL=("${EXEC_CONTAINER_COMMAND[@]}" "$(get_salt_container)")
@@ -198,7 +200,7 @@ upgrade_local_engines () {
 
     # Make sure apiserver works well
     "${SALT_CALL}" --local --retcode-passthrough http.wait_for_successful_query \
-        https://127.0.0.1:7443/healthz \
+        https://127.0.0.1:7443/readyz \
         verify_ssl=False status=200 match="ok"
 }
 
