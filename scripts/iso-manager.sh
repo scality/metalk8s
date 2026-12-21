@@ -100,6 +100,7 @@ _add_archives() {
 _remove_archives() {
     for archive; do
         if [[ $DRY_RUN == True ]]; then
+            $SALT_CALL metalk8s.check_archive_removable "$archive" || return
             echo "Would remove '$archive' from the bootstrap configuration"
         else
             $SALT_CALL metalk8s.configure_archive "$archive" remove=True || return
@@ -190,7 +191,17 @@ _configure_archives() {
 _check_config() {
     # This call will fail if there is any invalid archive
     # configured in the bootstrap configuration file.
-    $SALT_CALL metalk8s.get_archives
+    $SALT_CALL metalk8s.get_archives || return
+    # `--rm-archive` refuses the version the cluster runs, but a hand edit can
+    # drop it: stop before the next steps remove its packages and saltenv
+    local configured missing
+    configured="salt.metalk8s.get_archives().values() | map(attribute='version') | list"
+    missing=$($SALT_CALL --out txt slsutil.renderer default_renderer=jinja \
+        string="{{ salt.metalk8s.get_running_versions() | reject('in', $configured) | join(' ') }}" \
+        | cut -d' ' -f2-) || return
+    [[ -z $missing ]] || die "MetalK8s $missing, which the cluster or one of" \
+        "its nodes runs, is no longer in the bootstrap configuration: add its" \
+        "archive back to it" || return
 }
 
 # Main

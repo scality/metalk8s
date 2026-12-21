@@ -11,7 +11,7 @@ from typing import Any, Callable, Dict, List, Optional, Type
 from unittest import mock
 from unittest.mock import MagicMock
 
-from _modules import metalk8s_kubernetes, metalk8s_service_configuration
+from _modules import metalk8s, metalk8s_kubernetes, metalk8s_service_configuration
 
 import jinja2
 import pytest
@@ -290,6 +290,14 @@ def metalk8s_minions_by_role(salt_mock: SaltMock, role: str) -> List[str]:
         for name, info in salt_mock._pillar["metalk8s"]["nodes"].items()
         if role in info["roles"]
     ]
+
+
+@register("metalk8s.get_running_versions")
+def metalk8s_get_running_versions(salt_mock: SaltMock) -> List[str]:
+    """List them from the mocked pillar with the actual logic."""
+    with mock.patch.object(metalk8s, "__pillar__", salt_mock._pillar, create=True):
+        versions: List[str] = metalk8s.get_running_versions()
+    return versions
 
 
 @register("metalk8s_kubernetes.get_object")

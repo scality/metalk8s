@@ -854,6 +854,70 @@ def write_bootstrap_config(config):
         raise CommandExecutionError(message=msg) from exc
 
 
+def get_running_versions():
+    """List the MetalK8s versions the cluster or one of its nodes runs.
+
+    A node runs the version it last applied, and the one it is labelled or
+    being deployed with: an upgrade labels it before deploying it.
+
+    CLI Examples:
+
+    .. code-block:: bash
+
+        salt-call metalk8s.get_running_versions
+    """
+    pillar = __pillar__.get("metalk8s", {})
+    cluster_version = pillar.get("cluster_version")
+    nodes = pillar.get("nodes") or {}
+    if not isinstance(cluster_version, str) or "_errors" in nodes:
+        raise CommandExecutionError(
+            "Unable to tell which MetalK8s versions the cluster runs"
+        )
+
+    running = {cluster_version}
+    for node in nodes.values():
+        running.update(
+            node.get(key)
+            for key in ("version", "version_in_progress", "version_applied")
+        )
+    # The pillar gives None for a label or annotation a node lacks, e.g.
+    # version_in_progress outside a deployment
+    running.discard(None)
+    return sorted(running)
+
+
+def check_archive_removable(archive):
+    """Raise if the cluster or one of its nodes runs the version of an archive.
+
+    An archive that cannot be read can still be removed, as nothing can run
+    from it.
+
+    CLI Examples:
+
+    .. code-block:: bash
+
+        salt-call metalk8s.check_archive_removable /path/to/metalk8s.iso
+    """
+    try:
+        version = archive_info_from_product_txt(archive)["version"]
+    except CommandExecutionError:
+        return True
+
+    try:
+        running = get_running_versions()
+    except CommandExecutionError as exc:
+        raise CommandExecutionError(
+            f"Cannot remove archive '{archive}': {exc}"
+        ) from exc
+
+    if version in running:
+        raise CommandExecutionError(
+            f"Cannot remove archive '{archive}': the cluster runs MetalK8s {version}"
+        )
+
+    return True
+
+
 def configure_archive(archive, remove=False):
     """Add (or remove) a MetalK8s archive in the bootstrap config file."""
     if not remove:
@@ -863,10 +927,11 @@ def configure_archive(archive, remove=False):
     config = get_bootstrap_config()
 
     if remove:
-        try:
+        if archive in config["archives"]:
+            check_archive_removable(archive)
             config["archives"].remove(archive)
             msg = "removed from bootstrap configuration"
-        except ValueError:
+        else:
             msg = "already absent in bootstrap configuration"
     else:
         if archive in config["archives"]:

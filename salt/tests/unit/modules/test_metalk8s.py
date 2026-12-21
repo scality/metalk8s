@@ -696,6 +696,43 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
                     metalk8s.archive_info_from_product_txt(archive), result
                 )
 
+    @utils.parameterized_from_cases(YAML_TESTS_CASES["get_running_versions"])
+    def test_get_running_versions(self, pillar, result, raises=False):
+        """
+        Tests the return of `get_running_versions` function
+        """
+        with patch.dict(metalk8s.__pillar__, pillar, clear=True):
+            if raises:
+                self.assertRaisesRegex(
+                    CommandExecutionError, result, metalk8s.get_running_versions
+                )
+            else:
+                self.assertEqual(metalk8s.get_running_versions(), result)
+
+    @utils.parameterized_from_cases(YAML_TESTS_CASES["check_archive_removable"])
+    def test_check_archive_removable(
+        self, result, pillar, version="136.0.1", invalid_path=False, raises=False
+    ):
+        """
+        Tests the return of `check_archive_removable` function
+        """
+        info_mock = MagicMock(return_value={"version": version})
+        if invalid_path:
+            info_mock.side_effect = CommandExecutionError("Invalid archive path")
+
+        with patch.dict(metalk8s.__pillar__, pillar, clear=True), patch.object(
+            metalk8s, "archive_info_from_product_txt", info_mock
+        ):
+            if raises:
+                self.assertRaisesRegex(
+                    CommandExecutionError,
+                    result,
+                    metalk8s.check_archive_removable,
+                    "/my/iso",
+                )
+            else:
+                self.assertEqual(metalk8s.check_archive_removable("/my/iso"), result)
+
     @utils.parameterized_from_cases(YAML_TESTS_CASES["configure_archive"])
     def test_configure_archive(
         self,
@@ -704,6 +741,7 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
         remove=None,
         config=None,
         invalid_path=False,
+        running=False,
         raises=False,
     ):
         """
@@ -712,9 +750,15 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
         info_mock = MagicMock()
         if invalid_path:
             info_mock.side_effect = CommandExecutionError("Invalid archive path")
+        removable_mock = MagicMock(return_value=True)
+        if running:
+            removable_mock.side_effect = CommandExecutionError(
+                "the cluster runs MetalK8s"
+            )
 
         module_mocks = {
             "archive_info_from_product_txt": info_mock,
+            "check_archive_removable": removable_mock,
             "get_bootstrap_config": MagicMock(return_value=config),
             "write_bootstrap_config": MagicMock(),
         }

@@ -695,6 +695,26 @@ metalk8s:
             k8s_overrides:
               add:
                 - *orch_archives_configured
+          "Refuse to unclaim the ISO a node still runs":
+            mode: master
+            pillar_overrides:
+              orchestrate:
+                versions:
+                  - "136.0.0"
+              metalk8s:
+                nodes:
+                  bootstrap:
+                    version_applied: "136.0.1"
+            k8s_overrides:
+              add:
+                - *orch_archives_configured
+                - apiVersion: metalk8s.scality.com/v1alpha1
+                  kind: SolutionArchive
+                  metadata:
+                    name: metalk8s-136.0.1
+                  spec:
+                    name: metalk8s
+                    version: "136.0.1"
 
     backup:
       files:
