@@ -901,6 +901,72 @@ def find_archive(archive):
     return get_archives().get(f"metalk8s-{archive}")
 
 
+def get_running_versions():
+    """List the MetalK8s versions the cluster or one of its nodes runs.
+
+    A node runs the version it last applied, and the one it is labelled or
+    being deployed with: an upgrade labels it before deploying it.
+
+    CLI Examples:
+
+    .. code-block:: bash
+
+        salt-call metalk8s.get_running_versions
+    """
+    pillar = __pillar__.get("metalk8s", {})
+    cluster_version = pillar.get("cluster_version")
+    nodes = pillar.get("nodes") or {}
+    if not isinstance(cluster_version, str) or "_errors" in nodes:
+        raise CommandExecutionError(
+            "Unable to tell which MetalK8s versions the cluster runs"
+        )
+
+    running = {cluster_version}
+    for node in nodes.values():
+        running.update(
+            node.get(key)
+            for key in ("version", "version_in_progress", "version_applied")
+        )
+    # The pillar gives None for a label or annotation a node lacks, e.g.
+    # version_in_progress outside a deployment
+    running.discard(None)
+    return sorted(running)
+
+
+def check_archive_removable(archive):
+    """Raise if the cluster or one of its nodes runs the version of an archive,
+    given by path or by version.
+
+    An archive that cannot be found or read can still be removed, as nothing
+    can run from it.
+
+    CLI Examples:
+
+    .. code-block:: bash
+
+        salt-call metalk8s.check_archive_removable /path/to/metalk8s.iso
+        salt-call metalk8s.check_archive_removable 136.0.0
+    """
+    info = find_archive(archive)
+    if info is None:
+        return True
+
+    try:
+        running = get_running_versions()
+    except CommandExecutionError as exc:
+        raise CommandExecutionError(
+            f"Cannot remove archive '{archive}': {exc}"
+        ) from exc
+
+    if info["version"] in running:
+        raise CommandExecutionError(
+            f"Cannot remove archive '{archive}': the cluster runs MetalK8s "
+            f"{info['version']}"
+        )
+
+    return True
+
+
 def configure_archive(archive, remove=False):
     """Add (or remove) a MetalK8s archive in the bootstrap config file.
 
@@ -919,6 +985,7 @@ def configure_archive(archive, remove=False):
     config = get_bootstrap_config()
 
     if remove:
+        check_archive_removable(archive)
         entry = archive
         if entry not in config["archives"]:
             info = find_archive(archive) or {}

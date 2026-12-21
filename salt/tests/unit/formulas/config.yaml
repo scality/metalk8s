@@ -701,6 +701,20 @@ metalk8s:
             k8s_overrides:
               add:
                 - *orch_archives_other
+          "Refuse to unclaim the ISO a node still runs":
+            mode: master
+            pillar_overrides:
+              orchestrate:
+                versions:
+                  - "136.0.1"
+              metalk8s:
+                nodes:
+                  bootstrap:
+                    version_applied: "136.0.1"
+            k8s_overrides:
+              add:
+                - *orch_archives_removed
+                - *orch_archives_other
 
     backup:
       files:

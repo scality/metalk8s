@@ -13,8 +13,24 @@
       apiVersion="metalk8s.scality.com/v1alpha1",
     ) | selectattr("spec.name", "equalto", "metalk8s")
       | selectattr("spec.version", "in", removed) | list %}
+{#- `iso-manager.sh` refuses to remove a version the cluster runs: this only
+    catches one it could not find, or a change since. Unclaim nothing then. #}
+{%- set running = salt.metalk8s.get_running_versions() %}
+{%- set refused = released | selectattr("spec.version", "in", running)
+                  | map(attribute="spec.version") | sort %}
 
-{%- for archive in released | sort(attribute="spec.version") %}
+{%- if refused %}
+  {%- for version in refused %}
+
+Refuse to unclaim MetalK8s {{ version }}, which the cluster runs:
+  test.fail_without_changes:
+    - comment: >-
+        The cluster or one of its nodes runs MetalK8s {{ version }}: it cannot
+        be removed.
+
+  {%- endfor %}
+{%- else %}
+  {%- for archive in released | sort(attribute="spec.version") %}
 
 Delete the SolutionArchive of MetalK8s {{ archive.spec.version }}:
   metalk8s_kubernetes.object_absent:
@@ -25,9 +41,10 @@ Delete the SolutionArchive of MetalK8s {{ archive.spec.version }}:
         attempts: 24
         sleep: 5
 
-{%- else %}
+  {%- else %}
 
 No archive to unclaim:
   test.nop: []
 
-{%- endfor %}
+  {%- endfor %}
+{%- endif %}

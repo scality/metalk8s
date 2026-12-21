@@ -105,6 +105,7 @@ _add_archives() {
 _remove_archives() {
     for archive; do
         if [[ $DRY_RUN == True ]]; then
+            $SALT_CALL metalk8s.check_archive_removable "$archive" || return
             echo "Would remove archive '$archive'"
         else
             $SALT_CALL metalk8s.configure_archive "$archive" remove=True || return
@@ -223,7 +224,21 @@ _configure_archives() {
 _check_config() {
     # This call will fail if there is any invalid archive
     # configured in the bootstrap configuration file.
-    $SALT_CALL metalk8s.get_archives
+    $SALT_CALL metalk8s.get_archives || return
+    # `--rm-archive` refuses the version the cluster runs, but its archive can
+    # still go, e.g. with its SolutionArchive deleted by hand: stop before the
+    # next steps remove its packages and saltenv, unless it is added back
+    local archives missing
+    archives="salt.metalk8s.get_archives().values() | list"
+    if (( ${#ARCHIVES_ADD[@]} )); then
+        archives="($archives) + (salt.metalk8s.get_archives($(_list "${ARCHIVES_ADD[@]}")).values() | list)"
+    fi
+    missing=$($SALT_CALL --out txt slsutil.renderer default_renderer=jinja \
+        string="{{ salt.metalk8s.get_running_versions() | reject('in', ($archives) | map(attribute='version') | list) | join(' ') }}" \
+        | cut -d' ' -f2-) || return
+    [[ -z $missing ]] || die "MetalK8s $missing, which the cluster or one of" \
+        "its nodes runs, has no archive left: add it back with" \
+        "--add-archive" || return
 }
 
 # Main
