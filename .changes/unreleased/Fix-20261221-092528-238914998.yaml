@@ -1,0 +1,6 @@
+kind: Fix
+body: '`iso-manager.sh --rm-archive` now refuses to remove the archive of a MetalK8s version that the cluster or one of its nodes runs, or is being deployed with. It used to remove it, which left the cluster without its own packages and images.'
+time: 2026-12-21T09:25:28.238914998Z
+custom:
+    CommentId: "7907558813"
+    Pull: "5311"
