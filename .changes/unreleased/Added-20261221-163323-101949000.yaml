@@ -1,0 +1,6 @@
+kind: Added
+body: 'When the shell configuration sets `telemetryLogsUrl`, the UI also reports how modal actions and form submits end, alongside page views: whether a modal''s confirm action succeeded or failed or the modal was closed, and whether a form submit went through or failed. A record carries only the route pattern, the label of the modal''s confirm button and timings: never a title, a field''s content or a value the user typed. Confirm labels are written as constants in the UI code.'
+time: 2026-12-21T16:33:23.000000000Z
+custom:
+    CommentId: cli
+    Pull: "PR_NUMBER"
