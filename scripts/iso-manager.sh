@@ -85,12 +85,23 @@ _set_env() {
     fi
 }
 
+# Check every archive before changing the bootstrap configuration, not to
+# leave some added or removed when another is invalid or refused
+_check_archives() {
+    for archive in "${ARCHIVES_ADD[@]}"; do
+        $SALT_CALL metalk8s.archive_info_from_product_txt "$archive" || return
+    done
+    for archive in "${ARCHIVES_RM[@]}"; do
+        $SALT_CALL metalk8s.check_archive_removable "$archive" || return
+    done
+}
+
 # A dry-run leaves the bootstrap configuration alone, as
 # `metalk8s.configure_archive` has no test mode
 _add_archives() {
     for archive; do
         if [[ $DRY_RUN == True ]]; then
-            $SALT_CALL metalk8s.archive_info_from_product_txt "$archive" || return
+            echo "Would add '$archive' to the bootstrap configuration"
         else
             $SALT_CALL metalk8s.configure_archive "$archive" || return
         fi
@@ -100,7 +111,6 @@ _add_archives() {
 _remove_archives() {
     for archive; do
         if [[ $DRY_RUN == True ]]; then
-            $SALT_CALL metalk8s.check_archive_removable "$archive" || return
             echo "Would remove '$archive' from the bootstrap configuration"
         else
             $SALT_CALL metalk8s.configure_archive "$archive" remove=True || return
@@ -210,6 +220,9 @@ _set_env
 [ -z "$SALTENV" ] && die "saltenv not set"
 
 run "Check bootstrap configuration file" _check_config
+if (( ${#ARCHIVES_ADD[@]} + ${#ARCHIVES_RM[@]} )); then
+    run "Check archives" _check_archives
+fi
 if (( ${#ARCHIVES_ADD[@]} )); then
     run "Add archives" _add_archives "${ARCHIVES_ADD[@]}"
 fi
