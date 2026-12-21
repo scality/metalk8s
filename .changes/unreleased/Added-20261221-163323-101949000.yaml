@@ -3,4 +3,4 @@ body: 'When the shell configuration sets `telemetryLogsUrl`, the UI also reports
 time: 2026-12-21T16:33:23.000000000Z
 custom:
     CommentId: cli
-    Pull: "PR_NUMBER"
+    Pull: "5324"
