@@ -1,3 +1,4 @@
+import './mcpTransportOptions';
 import '@mcp-b/global';
 import { ComponentWithFederatedImports } from '@scality/module-federation';
 import { useEffect, useMemo, useRef } from 'react';
