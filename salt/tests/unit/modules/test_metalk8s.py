@@ -385,8 +385,8 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
         """Tests the result of `get_mounted_archives` function."""
         mount_active_mock = MagicMock(return_value=mounts)
 
-        def infos(archive):
-            mount = next(m for m in mounts.values() if m.get("alt_device") == archive)
+        def infos(path):
+            mount = mounts[path]
             raise_msg = mount.get("info_raises")
             if raise_msg:
                 raise CommandExecutionError(raise_msg)

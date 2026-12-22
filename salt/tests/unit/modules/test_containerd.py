@@ -37,7 +37,7 @@ class ContainerdTestCase(TestCase, mixins.LoaderModuleMockMixin):
         with patch.dict(containerd.__salt__, {"cmd.run_all": mock_cmd}):
             self.assertEqual(containerd.load_cri_image(path), cmd)
             mock_cmd.assert_called_once_with(
-                'ctr --debug -n k8s.io image import --platform "linux/amd64" "{}"'.format(
+                'ctr --debug -n k8s.io image import --local --platform "linux/amd64" "{}"'.format(
                     path
                 )
             )
@@ -63,6 +63,6 @@ class ContainerdTestCase(TestCase, mixins.LoaderModuleMockMixin):
                 cmd,
             )
             mock_cmd.assert_called_once_with(
-                'ctr --debug -n k8s.io image import --platform "linux/amd64" '
+                'ctr --debug -n k8s.io image import --local --platform "linux/amd64" '
                 '--index-name "abc.def/my-image:3.5" "/tmp/toto.tar"'
             )

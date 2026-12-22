@@ -157,6 +157,9 @@ image_cache:
   # Time limit, in seconds, of the import at boot. Past it, the import is
   # stopped and the kubelet starts. Must be positive.
   preload_timeout: 300
+  # CA of the cluster registry, for `imagecachectl` to pull a boot cache
+  # on a joining node, before the registry mirror configuration lands there.
+  registry_ca: "/etc/metalk8s/pki/registry-ca.crt"
 
 ca:
   cert:

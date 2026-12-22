@@ -23,7 +23,7 @@ To create a new backup file, run the following command:
 
 .. parsed-literal::
 
-    /srv/scality/metalk8s-|version|/backup.sh
+    /srv/scality/metalk8s/solutions/metalk8s/|version|/backup.sh
 
 Backup archives are stored in /var/lib/metalk8s/backups on all master nodes.
 
@@ -91,12 +91,18 @@ Restoring a Bootstrap Node
 
          kubectl delete node <node_name> --kubeconfig=/etc/kubernetes/admin.conf
 
-#. Mount the ISO.
+#. Mount the MetalK8s ISO at the path of your choice, to run the restore
+   script from it (we will use ``/mnt/metalk8s-|version|`` below):
+
+   .. parsed-literal::
+
+      mkdir -p /mnt/metalk8s-|version|
+      mount <path-to-iso> /mnt/metalk8s-|version|
 
 #. Restore the bootstrap node. Replace ``<backup_archive>`` with the path to
    the backup archive you want to use, and ``<node_ip>`` with a
    control plane IP of one control plane node.
 
-   .. code::
+   .. parsed-literal::
 
-      /srv/scality/metalk8s-|version|/restore.sh --backup-file <backup_archive> --apiserver-node-ip <node_ip>
+      /mnt/metalk8s-|version|/restore.sh --backup-file <backup_archive> --apiserver-node-ip <node_ip>

@@ -7,7 +7,7 @@ This script is located at the root of Metalk8s archive:
 
   .. parsed-literal::
 
-    /srv/scality/metalk8s-|version|/solutions.sh
+    /srv/scality/metalk8s/solutions/metalk8s/|version|/solutions.sh
 
 Import a Solution
 -----------------
