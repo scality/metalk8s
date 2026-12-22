@@ -32,3 +32,4 @@ core-ui's `Modal` and `Form` report their outcome in usage telemetry:
 - Action labels are constants (a verb or its translation): no resource name, count or user input.
 - When a confirm or a submit calls the server, return the call's promise (`return mutateAsync(...)`, not `mutate(...)`; with react-hook-form, from the function given to `handleSubmit`). Don't catch the error without rethrowing it.
 - Show progress with `isLoading` on the action, not a "Deleting..." label.
+- A confirm or submit that dispatches a Redux saga, or a Formik `handleSubmit`, returns no promise: the modal then only reports `closed` and the form `submitted`, whatever happened. Prefer a mutation for new server calls.
