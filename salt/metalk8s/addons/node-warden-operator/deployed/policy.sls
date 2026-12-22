@@ -1,4 +1,4 @@
-#!jinja | metalk8s_kubernetes
+#!jinja | metalk8s_kubernetes retry_attempts=10&retry_interval=10
 
 apiVersion: warden.scality.com/v1alpha1
 kind: NodeRemediationPolicy
