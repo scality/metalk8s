@@ -1,0 +1,24 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": false,
+  "graphTooltip": 1,
+  "panels": [],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": [
+    "registry"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "",
+  "title": "MetalK8s Registry",
+  "uid": "metalk8s-registry",
+  "version": 1
+}
