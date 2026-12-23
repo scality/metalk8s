@@ -1,8 +1,18 @@
 import type { ToolAnnotations, ToolDescriptor } from '@mcp-b/webmcp-types';
-import { render } from '@testing-library/react';
+import {
+  QueryClient as TanstackQueryClient,
+  QueryClientProvider as TanstackQueryClientProvider,
+  useQuery as useQueryV5,
+} from '@tanstack/react-query';
+import { render, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { QueryClient } from 'react-query';
-import { QueryClientProvider } from '../QueryClientProvider';
+import {
+  QueryClientProvider,
+  ShellQueryClientProviders,
+  queryClient as shellQueryClient,
+  queryClientV5,
+} from '../QueryClientProvider';
 import type { FederatedModuleInfo } from '../initFederation/ConfigurationProviders';
 import { _InternalMCPRegistrar } from './MCPRegistrar';
 import {
@@ -16,7 +26,9 @@ import type { ToolContext } from './types';
 const renderWithQueryClient = (ui: ReactElement) => {
   const queryClient = new QueryClient();
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+    <QueryClientProvider client={queryClient}>
+      <TanstackQueryClientProvider client={new TanstackQueryClient()}>{ui}</TanstackQueryClientProvider>
+    </QueryClientProvider>,
   );
 };
 
@@ -202,6 +214,67 @@ describe('_InternalMCPRegistrar', () => {
       expect(capturedContext?.selfConfiguration).toEqual(selfConfiguration);
       expect(capturedNavigate).toBe(mockNavigate);
       expect(capturedContext?.queryClient).toBeDefined();
+    });
+
+    it('passes both the react-query 3 and the TanStack Query v5 clients to createTools', () => {
+      let capturedContext: ToolContext | undefined;
+      const moduleExports = {
+        [MODULE_KEY]: {
+          createTools: (ctx: ToolContext) => {
+            capturedContext = ctx;
+            return [makeTool()];
+          },
+        },
+      };
+
+      render(
+        <ShellQueryClientProviders>
+          <_InternalMCPRegistrar
+            moduleExports={moduleExports}
+            mcpToolsModuleInfo={mcpToolsModuleInfo}
+            selfConfiguration={selfConfiguration}
+            navigate={mockNavigate}
+          />
+        </ShellQueryClientProviders>,
+      );
+
+      expect(capturedContext?.queryClient).toBe(shellQueryClient);
+      expect(capturedContext?.queryClientV5).toBe(queryClientV5);
+    });
+
+    it("lets a v5 app's tool refetch that app's queries through the v5 client", async () => {
+      const fetchPanel = jest.fn().mockResolvedValue('panel data');
+      const Panel = () => {
+        useQueryV5({ queryKey: ['panel'], queryFn: fetchPanel });
+        return null;
+      };
+      const moduleExports = {
+        [MODULE_KEY]: {
+          createTools: (ctx: ToolContext) => [
+            makeTool({
+              name: 'refreshPanel',
+              execute: () => ctx.queryClientV5.invalidateQueries({ queryKey: ['panel'] }),
+            }),
+          ],
+        },
+      };
+      render(
+        <ShellQueryClientProviders>
+          <Panel />
+          <_InternalMCPRegistrar
+            moduleExports={moduleExports}
+            mcpToolsModuleInfo={mcpToolsModuleInfo}
+            selfConfiguration={selfConfiguration}
+            navigate={mockNavigate}
+          />
+        </ShellQueryClientProviders>,
+      );
+      await waitFor(() => expect(fetchPanel).toHaveBeenCalledTimes(1));
+
+      await registeredTools['refreshPanel'].execute({}, {});
+
+      await waitFor(() => expect(fetchPanel).toHaveBeenCalledTimes(2));
+      queryClientV5.clear();
     });
 
     it('context.getToken always returns the latest token via ref', async () => {

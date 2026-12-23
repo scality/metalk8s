@@ -7,6 +7,7 @@ import type {
 import { ComponentWithFederatedImports } from '@scality/module-federation';
 import { useEffect, useMemo, useRef } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
+import { useQueryClient as useQueryClientV5 } from '@tanstack/react-query';
 import { useQueryClient } from 'react-query';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -59,6 +60,7 @@ export const _InternalMCPRegistrar = ({
 }) => {
   const { getToken, userData } = useAuth();
   const queryClient = useQueryClient();
+  const queryClientV5 = useQueryClientV5();
 
   // Keep auth refs current so tool execute() always reads fresh credentials
   // without causing the registration effect to re-run on every render.
@@ -88,6 +90,7 @@ export const _InternalMCPRegistrar = ({
       get userData() { return userDataRef.current; },
       selfConfiguration,
       queryClient,
+      queryClientV5,
     };
     // Prefer the new createTools factory (supports navigate + dynamic context);
     // fall back to the legacy static tools array for modules not yet migrated.
@@ -157,7 +160,7 @@ export const _InternalMCPRegistrar = ({
     }
 
     return () => controller.abort();
-  }, [moduleExports, mcpToolsModuleInfo, selfConfiguration, navigate, queryClient]);
+  }, [moduleExports, mcpToolsModuleInfo, selfConfiguration, navigate, queryClient, queryClientV5]);
 
   return null;
 };
