@@ -19,6 +19,11 @@ The supported options are:
   salt-master configuration
 - `absent`, a boolean to toggle which state function variant (`object_present`
   or `object_absent`) to use (defaults to False)
+- `retry_attempts`, an integer, the number of times Salt runs each state before
+  giving up when it fails (sets the `retry` state argument, disabled by
+  default)
+- `retry_interval`, an integer, the number of seconds to wait between two
+  attempts (only used with `retry_attempts`, defaults to Salt's default)
 """
 
 import six
@@ -53,7 +58,26 @@ def _step_name(manifest, absent=False):
     )
 
 
-def _step(manifest, kubeconfig=None, context=None, absent=False):
+def _int_option(args, name):
+    value = args.get(name, [None])[0]
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise SaltRenderError(
+            f"Option `{name}` must be an integer, got '{value}'."
+        ) from exc
+
+
+def _step(
+    manifest,
+    kubeconfig=None,
+    context=None,
+    absent=False,
+    retry_attempts=None,
+    retry_interval=None,
+):
     """Render a single Kubernetes object into a state 'step'."""
     step_name = _step_name(manifest, absent)
     state_func = f"metalk8s_kubernetes.object_{'absent' if absent else 'present'}"
@@ -63,6 +87,12 @@ def _step(manifest, kubeconfig=None, context=None, absent=False):
         {"context": context},
         {"manifest": manifest},
     ]
+
+    if retry_attempts is not None:
+        retry = {"attempts": retry_attempts}
+        if retry_interval is not None:
+            retry["interval"] = retry_interval
+        state_args.append({"retry": retry})
 
     return step_name, {state_func: state_args}
 
@@ -75,6 +105,8 @@ def render(
     kubeconfig = args.get("kubeconfig", [None])[0]
     context = args.get("context", [None])[0]
     absent = args.get("absent", [False])[0]
+    retry_attempts = _int_option(args, "retry_attempts")
+    retry_interval = _int_option(args, "retry_interval")
 
     # Allow to force absent arg from pillar
     if (
@@ -90,7 +122,14 @@ def render(
     data = yaml.load_all(source, Loader=SaltYamlSafeLoader)
 
     return OrderedDict(
-        _step(manifest, kubeconfig=kubeconfig, context=context, absent=absent)
+        _step(
+            manifest,
+            kubeconfig=kubeconfig,
+            context=context,
+            absent=absent,
+            retry_attempts=retry_attempts,
+            retry_interval=retry_interval,
+        )
         for manifest in data
         if manifest
     )
