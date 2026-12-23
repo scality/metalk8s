@@ -345,13 +345,13 @@ CONTAINER_IMAGES: Tuple[Image, ...] = (
     ),
     Image(
         name="metalk8s-registry-node-agent",
-        version="v0.0.1-alpha.16",
-        digest="sha256:3eca54e5bf375ff025d064dd84f0f1cede9a8e5656afff7608163347f5c62236",
+        version="v0.0.1-alpha.17",
+        digest="sha256:ca76cc61d610f1fc528a53cc0383fe2e67484d4351b0f3783b926caec37d1774",
     ),
     Image(
         name="metalk8s-registry-operator",
-        version="v0.0.1-alpha.8",
-        digest="sha256:c04efe718a7ed0e12105d718b660daeb74e72788e992f2c5fc032c1107c70795",
+        version="v0.0.1-alpha.8-45-gd5bbc42-dev",
+        digest="sha256:441e7b17ddc40224a9f8a7e00079f14552ef4f387f95e4d4efa885ba0c7c6038",
     ),
     Image(
         name="disk-management-agent",
