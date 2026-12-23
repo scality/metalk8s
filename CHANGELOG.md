@@ -1,6 +1,13 @@
 # CHANGELOG
 
 
+## Release 134.0.8
+
+### Bug Fixes
+
+- The sosreport plugin no longer stops collecting metrics when a Prometheus query times out, and stops after 10 failed metric queries in a row instead of trying every metric
+  (PR[#5334](https://github.com/scality/metalk8s/pull/5334))
+
 ## Release 134.0.7
 
 ### Enhancements
