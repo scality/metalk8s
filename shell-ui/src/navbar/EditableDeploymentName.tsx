@@ -1,6 +1,5 @@
 import { Banner } from '@scality/core-ui/dist/components/banner/Banner.component';
 import { Box } from '@scality/core-ui/dist/components/box/Box';
-import { Button } from '@scality/core-ui/dist/components/buttonv2/Buttonv2.component';
 import { InfoMessage } from '@scality/core-ui/dist/components/infomessage/InfoMessage.component';
 import { Loader } from '@scality/core-ui/dist/components/loader/Loader.component';
 import { Modal } from '@scality/core-ui/dist/components/modal/Modal.component';
@@ -199,9 +198,7 @@ export function EditableDeploymentName({
     }
   };
 
-  const handleConfirm = () => {
-    mutation.mutate({ value: pendingName.trim() });
-  };
+  const handleConfirm = () => mutation.mutateAsync({ value: pendingName.trim() });
 
   const handleModalCancel = () => {
     setModalOpen(false);
@@ -258,18 +255,10 @@ export function EditableDeploymentName({
         isOpen={modalOpen}
         close={handleModalCancel}
         title="Rename deployment?"
-        footer={
-          <Stack gap="r8" direction="horizontal" style={{ justifyContent: 'flex-end' }}>
-            <Button variant="outline" label="Cancel" onClick={handleModalCancel} />
-            <Button
-              variant="primary"
-              label="Rename"
-              onClick={handleConfirm}
-              isLoading={isMutationLoading}
-              disabled={isMutationLoading}
-            />
-          </Stack>
-        }
+        actions={{
+          cancel: { onClick: handleModalCancel },
+          confirm: { label: 'Rename', onClick: handleConfirm, isLoading: isMutationLoading },
+        }}
       >
         <Stack direction="vertical" gap="r24">
           {mutation.isError && mutation.error != null && (

@@ -53,7 +53,7 @@
     "@opentelemetry/exporter-logs-otlp-http": "0.223.0",
     "@opentelemetry/resources": "2.12.0",
     "@opentelemetry/sdk-logs": "0.223.0",
-    "@scality/core-ui": "0.238.0",
+    "@scality/core-ui": "0.239.0",
     "@scality/module-federation": "1.6.1",
     "downshift": "^8.0.0",
     "history": "^5.3.0",

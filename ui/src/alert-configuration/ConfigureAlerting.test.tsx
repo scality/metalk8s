@@ -775,6 +775,34 @@ spec:
     expect(screen.getByText(/Redirected Alert Page/i)).toBeInTheDocument();
   });
 
+  it('keeps the form open with an error banner when saving fails', async () => {
+    await commonSetup();
+    server.use(
+      rest.patch(
+        'http://localhost/api/kubernetes/api/v1/namespaces/metalk8s-monitoring/configmaps/metalk8s-alertmanager-config',
+        (req, res) => res.networkError('Failed to connect'),
+      ),
+    );
+
+    await act(async () => {
+      await userEvent.click(selectors.enableConfiguration());
+      await userEvent.type(selectors.host(), 'smtp4dev.default.svc.cluster.local');
+      await userEvent.type(selectors.port(), '42');
+      await userEvent.type(selectors.sender(), 'renard.admin@scality.com');
+      await userEvent.type(selectors.recipient(), 'user1@test.com, user2@test.com');
+    });
+    await act(async () => {
+      await userEvent.click(selectors.saveButton());
+    });
+
+    await waitFor(() => {
+      return expect(
+        screen.getByText('The configuration could not be saved. Try again, or check the alerting service logs.'),
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Redirected Alert Page/i)).not.toBeInTheDocument();
+  });
+
   it('test the "send a test email" button (NO AUTHENTICATION)', async () => {
     await commonSetup();
 

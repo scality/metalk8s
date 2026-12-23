@@ -85,15 +85,8 @@ const VolumeSectionTitle = styled.div`
 const ProgressBarContainer = styled.div`
   margin: ${spacing.r8};
 `;
-const NotificationButtonGroup = styled.div`
-  display: flex;
-  justify-content: flex-end;
-`;
 const ModalBody = styled.div`
   padding-bottom: ${spacing.r16};
-`;
-const CancelButton = styled(Button)`
-  margin-right: ${spacing.r8};
 `;
 const LabelName = styled.span`
   font-size: ${fontSize.small};
@@ -382,27 +375,23 @@ const VolumeDetailCard = (props) => {
             title={intl.formatMessage({
               id: 'delete_volume',
             })}
-            footer={
-              <NotificationButtonGroup>
-                <CancelButton
-                  variant="outline"
-                  label={intl.formatMessage({
-                    id: 'cancel',
-                  })}
-                  onClick={onClickCancelButton}
-                />
-                <Button
-                  variant="danger"
-                  label={intl.formatMessage({
-                    id: 'delete',
-                  })}
-                  onClick={() => {
-                    onClickDeleteButton(name, nodeName);
-                  }}
-                  data-cy="confirm_deletion_button"
-                />
-              </NotificationButtonGroup>
-            }
+            actions={{
+              confirm: {
+                label: intl.formatMessage({
+                  id: 'delete',
+                }),
+                variant: 'danger',
+                onClick: () => {
+                  onClickDeleteButton(name, nodeName);
+                },
+              },
+              cancel: {
+                label: intl.formatMessage({
+                  id: 'cancel',
+                }),
+                onClick: onClickCancelButton,
+              },
+            }}
           >
             <ModalBody>
               <div>

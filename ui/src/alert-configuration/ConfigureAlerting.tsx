@@ -227,7 +227,7 @@ export default function ConfigureAlerting() {
           <Form
             responsive
             onSubmit={handleSubmit((data) => {
-              editAlertMutation.mutate(data);
+              return editAlertMutation.mutateAsync(data);
             })}
             layout={{ kind: 'page', title: 'Email notification configuration' }}
             rightActions={
