@@ -1,0 +1,6 @@
+kind: Enhanced
+body: Bump urllib3 to version 2.8.0
+time: 2026-12-21T12:45:48.306920576Z
+custom:
+    CommentId: "7912414791"
+    Pull: "5323"
