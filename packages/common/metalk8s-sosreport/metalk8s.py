@@ -35,6 +35,11 @@ class MetalK8s(Plugin, RedHatPlugin):
     # especially when all option enabled
     plugin_timeout = 3600
 
+    # Timeout of each Prometheus API query, in seconds
+    METRICS_QUERY_TIMEOUT = 10
+    # Stop collecting metrics after this many failed queries in a row
+    METRICS_MAX_CONSECUTIVE_FAILURES = 10
+
     packages = ("kubectl",)
     profiles = ("container",)
 
@@ -396,10 +401,11 @@ class MetalK8s(Plugin, RedHatPlugin):
         # We retrieve metrics one by one to avoid this issue.
         try:
             metrics_res = requests.get(
-                f"{prom_endpoint}/api/v1/label/__name__/values", timeout=10
+                f"{prom_endpoint}/api/v1/label/__name__/values",
+                timeout=self.METRICS_QUERY_TIMEOUT,
             )
-        except requests.exceptions.ConnectionError as exc:
-            self._log_error(f"Unable to connect to Prometheus API: {exc}")
+        except requests.exceptions.RequestException as exc:
+            self._log_error(f"Unable to query Prometheus API: {exc}")
             return
 
         try:
@@ -416,35 +422,39 @@ class MetalK8s(Plugin, RedHatPlugin):
             )
             return
 
-        for metric in metrics:
+        # A slow or unreachable Prometheus would otherwise fail every metric
+        # one by one, each after its own timeout, until the plugin timeout.
+        consecutive_failures = 0
+        for index, metric in enumerate(metrics):
+            if consecutive_failures >= self.METRICS_MAX_CONSECUTIVE_FAILURES:
+                self._log_error(
+                    f"Stopping metrics collection after {consecutive_failures} "
+                    f"consecutive failures, {len(metrics) - index} metrics "
+                    "not collected"
+                )
+                break
+
             try:
                 res = requests.get(
                     f"{prom_endpoint}/api/v1/query",
                     params={"query": f"{metric}[{query_range}]"},
-                    timeout=10,
+                    timeout=self.METRICS_QUERY_TIMEOUT,
                 )
-            except requests.exceptions.ConnectionError as exc:
-                self._log_error(
-                    f"Unable to connect to Prometheus API for metric {metric}: {exc}"
-                )
-                continue
-
-            try:
                 res.raise_for_status()
-            except requests.exceptions.HTTPError as exc:
-                self._log_error(
-                    f"An error occurred while retrieving the metric {metric}: {exc}"
-                )
-                continue
-
-            try:
                 res_json = res.json()
+            except requests.exceptions.RequestException as exc:
+                # Connection errors, timeouts and HTTP errors
+                self._log_error(f"Unable to retrieve the metric {metric}: {exc}")
+                consecutive_failures += 1
+                continue
             except ValueError as exc:
                 self._log_error(
                     f"Invalid JSON returned for metric {metric}: {exc} {res.text}"
                 )
+                consecutive_failures += 1
                 continue
 
+            consecutive_failures = 0
             with self._custom_collection_file(
                 f"{metric}.json", subdir="metrics"
             ) as metric_file:
@@ -474,10 +484,10 @@ class MetalK8s(Plugin, RedHatPlugin):
         # or in case of error:
         # {"status":"error","errorType":"unavailable","error":"admin APIs disabled"}
         prom_snapshot_url = f"http://{prom_endpoint}/api/v1/admin/tsdb/snapshot"
-        res = requests.post(prom_snapshot_url, timeout=60)
         try:
+            res = requests.post(prom_snapshot_url, timeout=60)
             res.raise_for_status()
-        except requests.exceptions.HTTPError as exc:
+        except requests.exceptions.RequestException as exc:
             self._log_error(f"An error occurred while querying Prometheus API: {exc}")
             return
 
