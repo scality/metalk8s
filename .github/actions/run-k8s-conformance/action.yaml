@@ -44,37 +44,78 @@ runs:
       uses: ./.github/actions/copy-file-ssh
       with:
         SOURCE_FILE: "sonobuoy"
-    # NOTE: The nodes are cut off the internet (see `spawn-cluster`), so
-    # the images the tests need are pulled here, on the runner, and handed to
-    # every node through its image cache: `containerd-image-preload`
-    # imports any archive sitting flat in the cache directory, and the image
-    # cache agent leaves such archives alone.
-    - name: Save the conformance images
+    - name: Install the tools to build the conformance images ISO
       shell: bash
       env:
-        K8S_VERSION: v${{ steps.get-k8s-full-version.outputs.RESULT }}
+        CRANE_VERSION: "0.20.3"
+      run: |
+        sudo apt-get -o DPkg::Lock::Timeout=600 update
+        sudo apt-get -o DPkg::Lock::Timeout=600 install -y genisoimage jq
+        curl --fail -Lo crane.tar.gz "https://github.com/google/go-containerregistry/releases/download/v${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz"
+        tar xvf crane.tar.gz crane
+    - name: Build the conformance images ISO
+      shell: bash
+      env:
+        K8S_VERSION: ${{ steps.get-k8s-full-version.outputs.RESULT }}
         UNPULLABLE_IMAGES: '^(invalid\.registry\.k8s\.io|gcr\.io/k8s-authenticated-test)/'
       run: |
         # The e2e image list holds images that cannot be pulled on purpose, used by no [Conformance] test
-        all_images=$(./sonobuoy images list --kubernetes-version "$K8S_VERSION")
-        mapfile -t images < <(grep -Ev "$UNPULLABLE_IMAGES" <<< "$all_images")
+        all_images=$(./sonobuoy images list --kubernetes-version "v$K8S_VERSION")
+        # containerd asks the registry for full names, but the list omits `docker.io/`
+        mapfile -t images < <(grep -Ev "$UNPULLABLE_IMAGES" <<< "$all_images" | sed -E 's#^[^./:]+/#docker.io/&#')
+        iso_root=$(mktemp -d)
         for image in "${images[@]}"; do
-          docker pull --quiet "$image"
+          layout="$iso_root/images/${image%:*}"
+          attempts=0
+          until ./crane pull --platform linux/amd64 --format oci --annotate-ref "$image" "$layout"; do
+            (( ++attempts < 5 )) || exit 1
+            sleep 10
+          done
+          # crane annotates the full reference, the registry looks images up by tag only
+          jq '.manifests[].annotations["org.opencontainers.image.ref.name"] |= sub(".*:"; "")' \
+            "$layout/index.json" > index.json
+          mv index.json "$layout/index.json"
         done
-        CONFORMANCE_IMAGES="kubernetes_e2e_images_$K8S_VERSION.tar"
-        docker save --output "$CONFORMANCE_IMAGES" "${images[@]}"
-        echo "CONFORMANCE_IMAGES=$CONFORMANCE_IMAGES" >> "$GITHUB_ENV"
-    ## Here we cannot use the ssh-command action as we need to run this in a loop
-    ## that is generated at the runtime.
-    - name: Preload the conformance images on every node
-      shell: bash
-      run: |
-        for host in $(awk '$1 == "Host" && $2 != "bastion" { print $2 }' ssh_config); do
-          scp -F ssh_config "$CONFORMANCE_IMAGES" "$host:"
-          ssh -F ssh_config "$host" \
-            "sudo mv '$CONFORMANCE_IMAGES' /var/lib/image-cache/ \
-            && sudo systemctl restart containerd-image-preload.service"
-        done
+        CONFORMANCE_ARCHIVE="k8s-conformance-$K8S_VERSION"
+        genisoimage -quiet -rational-rock -full-iso9660-filenames -iso-level 3 \
+          -o "$CONFORMANCE_ARCHIVE.iso" "$iso_root"
+        rm -rf "$iso_root"
+        ls -lh "$CONFORMANCE_ARCHIVE.iso"
+        echo "CONFORMANCE_ARCHIVE=$CONFORMANCE_ARCHIVE" >> "$GITHUB_ENV"
+    - name: Copy the conformance images ISO to the Bootstrap node
+      uses: ./.github/actions/copy-file-ssh
+      with:
+        SOURCE_FILE: "${{ env.CONFORMANCE_ARCHIVE }}.iso"
+    # The registry deletes any ISO it finds undeclared: declare it before moving it in
+    - name: Declare the conformance images ISO to the registry
+      uses: ./.github/actions/run-command-ssh
+      with:
+        COMMAND: |
+          set -e
+          sudo kubectl --kubeconfig=/etc/kubernetes/admin.conf apply -f - <<EOF
+          apiVersion: metalk8s.scality.com/v1alpha1
+          kind: SolutionArchive
+          metadata:
+            name: ${{ env.CONFORMANCE_ARCHIVE }}
+          spec:
+            name: k8s-conformance
+            version: '${{ steps.get-k8s-full-version.outputs.RESULT }}'
+          EOF
+          sudo kubectl --kubeconfig=/etc/kubernetes/admin.conf wait --timeout=2m \
+            --for=jsonpath='{.status.nodeSolutionArchives[0]}' solutionarchive/${{ env.CONFORMANCE_ARCHIVE }}
+          sudo kubectl --kubeconfig=/etc/kubernetes/admin.conf wait --timeout=2m \
+            --for=jsonpath='{.status.initialized}'=true nodesolutionarchives --all
+    - name: Serve the conformance images from the registry
+      uses: ./.github/actions/run-command-ssh
+      with:
+        COMMAND: |
+          set -e
+          sudo chown 65532:65532 ${{ env.CONFORMANCE_ARCHIVE }}.iso
+          sudo chmod 0644 ${{ env.CONFORMANCE_ARCHIVE }}.iso
+          sudo mv ${{ env.CONFORMANCE_ARCHIVE }}.iso /srv/scality/metalk8s/.staging/
+          sudo mv /srv/scality/metalk8s/.staging/${{ env.CONFORMANCE_ARCHIVE }}.iso /srv/scality/metalk8s/archives/
+          sudo kubectl --kubeconfig=/etc/kubernetes/admin.conf wait --timeout=5m \
+            --for=jsonpath='{.status.replicated}'=true solutionarchive/${{ env.CONFORMANCE_ARCHIVE }}
     - name: Run conformance tests from Bootstrap node
       uses: ./.github/actions/run-command-ssh
       with:
