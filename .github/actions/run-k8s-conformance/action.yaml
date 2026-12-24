@@ -44,37 +44,11 @@ runs:
       uses: ./.github/actions/copy-file-ssh
       with:
         SOURCE_FILE: "sonobuoy"
-    # NOTE: The nodes are cut off the internet (see `spawn-cluster`), so
-    # the images the tests need are pulled here, on the runner, and handed to
-    # every node through its image cache: `containerd-image-preload`
-    # imports any archive sitting flat in the cache directory, and the image
-    # cache agent leaves such archives alone.
-    - name: Save the conformance images
+    - name: Serve the conformance images from the cluster registry
       shell: bash
       env:
-        K8S_VERSION: v${{ steps.get-k8s-full-version.outputs.RESULT }}
-        UNPULLABLE_IMAGES: '^(invalid\.registry\.k8s\.io|gcr\.io/k8s-authenticated-test)/'
-      run: |
-        # The e2e image list holds images that cannot be pulled on purpose, used by no [Conformance] test
-        all_images=$(./sonobuoy images list --kubernetes-version "$K8S_VERSION")
-        mapfile -t images < <(grep -Ev "$UNPULLABLE_IMAGES" <<< "$all_images")
-        for image in "${images[@]}"; do
-          docker pull --quiet "$image"
-        done
-        CONFORMANCE_IMAGES="kubernetes_e2e_images_$K8S_VERSION.tar"
-        docker save --output "$CONFORMANCE_IMAGES" "${images[@]}"
-        echo "CONFORMANCE_IMAGES=$CONFORMANCE_IMAGES" >> "$GITHUB_ENV"
-    ## Here we cannot use the ssh-command action as we need to run this in a loop
-    ## that is generated at the runtime.
-    - name: Preload the conformance images on every node
-      shell: bash
-      run: |
-        for host in $(awk '$1 == "Host" && $2 != "bastion" { print $2 }' ssh_config); do
-          scp -F ssh_config "$CONFORMANCE_IMAGES" "$host:"
-          ssh -F ssh_config "$host" \
-            "sudo mv '$CONFORMANCE_IMAGES' /var/lib/image-cache/ \
-            && sudo systemctl restart containerd-image-preload.service"
-        done
+        K8S_VERSION: ${{ steps.get-k8s-full-version.outputs.RESULT }}
+      run: .github/scripts/serve-conformance-images.sh
     - name: Run conformance tests from Bootstrap node
       uses: ./.github/actions/run-command-ssh
       with:
