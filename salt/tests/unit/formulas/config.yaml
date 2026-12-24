@@ -1476,6 +1476,22 @@ metalk8s:
               metalk8s_version: "2.7.1"
               config_digest: abcdefgh12345
 
+    configured.sls:
+      _cases:
+        "Single MetalK8s archive (default)": {}
+        # An older ISO keeps the registry configuration its saltenv wrote
+        "With an additional legacy archive": &repo_legacy_archive
+          pillar_overrides:
+            metalk8s:
+              archives:
+                - /srv/scality/releases/metalk8s-123.0.0.iso
+                - /legacy-archive.iso
+
+    installed.sls:
+      _cases:
+        "Single MetalK8s archive (default)": {}
+        "With an additional legacy archive": *repo_legacy_archive
+
     redhat.sls:
       _cases:
         "CentOS 8":
