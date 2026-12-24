@@ -22,6 +22,14 @@ server {
         alias {{ archive.path ~ package_path }}/;
         autoindex off;
     }
+  {%- if archive.get('oci') %}
+
+    # The boot cache images, for a node of a cluster upgraded from 134.0 to
+    # fill its image cache before the cluster registry serves anything
+    location ~ ^/{{ env | regex_escape }}/boot-cache/(metalk8s-boot-cache-[a-z-]+-[^/]+\.tar)$ {
+        alias {{ archive.path }}/images/$1;
+    }
+  {%- endif %}
 {%- endfor %}
 
     include conf.d/*.inc;

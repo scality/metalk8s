@@ -6,6 +6,7 @@ configuration that ISO's own saltenv wrote: a cluster upgraded from such a
 version runs Pods that pull them until the ISO is removed.
 """
 
+import re
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
 from unittest.mock import MagicMock
@@ -19,6 +20,14 @@ from tests.unit.formulas.fixtures.context import Context
 
 REPO_CONFIGURED = Path("metalk8s/repo/configured.sls")
 REPO_INSTALLED = Path("metalk8s/repo/installed.sls")
+NGINX_CONF = Path("metalk8s/repo/files/nginx.conf.j2")
+
+# A location serving the boot cache tarballs of one ISO, and where it reads them.
+BOOT_CACHE_LOCATION = re.compile(
+    r"location ~ \^/(?P<env>\S+)/boot-cache/"
+    r"\(metalk8s-boot-cache-\[a-z-\]\+-\[\^/\]\+\\\.tar\)\$ \{\s*"
+    r"alias (?P<alias>\S+);"
+)
 
 CONFIG_DIR = "/var/lib/metalk8s/repositories/conf.d"
 # Written by the saltenv of a legacy ISO, shared by the includes of every
@@ -126,3 +135,75 @@ def test_nginx_reloads_on_legacy_registry_configuration(
         assert sorted(optional) == sorted(expected), context.id
 
     assert checked, "no rendering case configures a legacy archive"
+
+
+@pytest.mark.formulas
+@pytest.mark.parametrize("template_path", [NGINX_CONF], indirect=True)
+def test_boot_caches_are_served_from_the_iso(
+    environment: jinja2.Environment,
+    render_contexts: Iterable[Context],
+    template_path: Path,
+) -> None:
+    """Check nginx serves the boot cache tarballs of every OCI ISO, from the ISO.
+
+    A node of a cluster upgraded from 134.0 fills its image cache from them,
+    before the cluster registry serves anything. A legacy ISO ships no boot
+    cache.
+    """
+    template = environment.get_template(str(template_path))
+    checked = False
+
+    for context in render_contexts:
+        config = template.render(**context.data)
+        served = {
+            re.sub(r"\\(.)", r"\1", match["env"]): match["alias"]
+            for match in BOOT_CACHE_LOCATION.finditer(config)
+        }
+        expected = {
+            env: f"{archive['path']}/images/$1"
+            for env, archive in context.data["archives"].items()
+            if archive["oci"]
+        }
+        assert served == expected, context.id
+        checked = checked or bool(expected)
+
+    assert checked, "no rendering case has an OCI archive"
+
+
+@pytest.mark.formulas
+@pytest.mark.parametrize("template_path", [REPO_CONFIGURED, NGINX_CONF], indirect=True)
+def test_the_134_modules_can_configure_the_repositories(
+    environment: jinja2.Environment,
+    render_contexts: Iterable[Context],
+    template_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Check these render before the modules of this version are synced.
+
+    The `iso-manager.sh` of 134.0 applies `metalk8s.archives.configured` from
+    this version with its own `get_archives`, which knows nothing of `oci`. The
+    registry configuration of the running version has to survive it.
+    """
+    template = environment.get_template(str(template_path))
+
+    for context in render_contexts:
+        archives = {
+            env: {key: value for key, value in info.items() if key != "oci"}
+            for env, info in context.data["salt"].metalk8s.get_archives().items()
+        }
+        monkeypatch.setattr(
+            salt_fixtures.MODULE_MOCKS["metalk8s"],
+            "get_archives",
+            _mocked_by(MagicMock(return_value=archives)),
+        )
+        monkeypatch.setattr(
+            salt_fixtures.MODULE_MOCKS["file"],
+            "find",
+            _mocked_by(MagicMock(return_value=[_include(env) for env in archives])),
+        )
+        if "archives" in context.data:
+            context.data["archives"] = archives
+
+        rendered = template.render(**context.data)
+        assert "Remove MetalK8s registry" not in rendered, context.id
+        monkeypatch.undo()
