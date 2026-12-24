@@ -11,7 +11,7 @@ from typing import Any, Callable, Dict, List, Optional, Type
 from unittest import mock
 from unittest.mock import MagicMock
 
-from _modules import metalk8s_kubernetes, metalk8s_service_configuration
+from _modules import metalk8s, metalk8s_kubernetes, metalk8s_service_configuration
 
 import jinja2
 import pytest
@@ -226,7 +226,7 @@ def grains_filter_by(
 
 
 @register("metalk8s.get_archives")
-def metalk8s_get_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, str]]:
+def metalk8s_get_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, Any]]:
     """Derive a map of MetalK8s archives from available pillar data.
 
     NOTE: Some archives names are "special" for playing with rendering in the
@@ -245,7 +245,7 @@ def metalk8s_get_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, str]]:
         },
     }
 
-    result = {}
+    result: Dict[str, Dict[str, Any]] = {}
     for idx, archive in enumerate(salt_mock._pillar["metalk8s"]["archives"]):
         # NOTE: assumption is made that the first archive in pillar will match the
         # current version - though it shouldn't affect the rendering logic.
@@ -256,21 +256,26 @@ def metalk8s_get_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, str]]:
             "archive": f"/srv/scality/metalk8s/archives/metalk8s-{version}.iso",
             "version": f"{version}",
             "name": "MetalK8s",
+            "oci": True,
         }
         if archive in special_archives:
             result[f"metalk8s-{version}"].update(special_archives[archive])
+        elif archive == "/legacy-archive.iso":
+            result[f"metalk8s-{version}"].update(
+                path=f"/srv/scality/metalk8s-{version}", archive=None, oci=False
+            )
 
     return result
 
 
 @register("metalk8s.get_mounted_archives")
-def metalk8s_get_mounted_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, str]]:
+def metalk8s_get_mounted_archives(salt_mock: SaltMock) -> Dict[str, Dict[str, Any]]:
     """Return all configured archives, optionally with one extra.
 
     This is only used in `metalk8s.archives.unmounted`.
     """
-    archives: Dict[str, Dict[str, str]] = metalk8s_get_archives(salt_mock)
-    extra: Dict[str, str]
+    archives: Dict[str, Dict[str, Any]] = metalk8s_get_archives(salt_mock)
+    extra: Dict[str, Any]
     extra = salt_mock._pillar.get("__TEST_INTERNAL__", {}).get("extra_mounted_archive")
     if extra:
         return dict(archives, extra=extra)
@@ -285,6 +290,14 @@ def metalk8s_minions_by_role(salt_mock: SaltMock, role: str) -> List[str]:
         for name, info in salt_mock._pillar["metalk8s"]["nodes"].items()
         if role in info["roles"]
     ]
+
+
+@register("metalk8s.get_running_versions")
+def metalk8s_get_running_versions(salt_mock: SaltMock) -> List[str]:
+    """List them from the mocked pillar with the actual logic."""
+    with mock.patch.object(metalk8s, "__pillar__", salt_mock._pillar, create=True):
+        versions: List[str] = metalk8s.get_running_versions()
+    return versions
 
 
 @register("metalk8s_kubernetes.get_object")

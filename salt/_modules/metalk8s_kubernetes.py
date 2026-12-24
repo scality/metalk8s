@@ -615,3 +615,44 @@ def is_object_ready(*args, **kwargs):
         return _check_object_ready(obj)
     except CommandExecutionError:
         return False
+
+
+def check_solution_archive_claimed(name, **kwargs):
+    """
+    Check that every registry node agent claims a SolutionArchive
+
+    An agent deletes any archive file in its archives directory that no
+    NodeSolutionArchive claims: copy the file there only once this passes.
+    The operator lists a NodeSolutionArchive in the status once it exists,
+    and expects one per registry node.
+
+    CLI Examples:
+
+    .. code-block:: bash
+
+        salt-call metalk8s_kubernetes.check_solution_archive_claimed name="metalk8s-136.0.0"
+    """
+    obj = get_object(
+        name=name,
+        kind="SolutionArchive",
+        apiVersion="metalk8s.scality.com/v1alpha1",
+        **kwargs,
+    )
+
+    if not obj:
+        raise CommandExecutionError(f"Unable to find the SolutionArchive {name}")
+
+    # Its NodeSolutionArchives go with it, whatever its status still lists
+    if (obj.get("metadata") or {}).get("deletionTimestamp"):
+        raise CommandExecutionError(f"The SolutionArchive {name} is being deleted")
+
+    status = obj.get("status") or {}
+    target_replicas = status.get("targetReplicas") or 0
+    if not target_replicas or (
+        len(status.get("nodeSolutionArchives") or []) < target_replicas
+    ):
+        raise CommandExecutionError(
+            f"The registry node agents do not claim the SolutionArchive {name} yet"
+        )
+
+    return True

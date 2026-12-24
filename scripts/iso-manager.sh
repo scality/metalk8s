@@ -85,29 +85,84 @@ _set_env() {
     fi
 }
 
+# Check every archive before changing the bootstrap configuration, not to
+# leave some added or removed when another is invalid or refused
+_check_archives() {
+    for archive in "${ARCHIVES_ADD[@]}"; do
+        $SALT_CALL metalk8s.archive_info_from_product_txt "$archive" || return
+    done
+    for archive in "${ARCHIVES_RM[@]}"; do
+        $SALT_CALL metalk8s.check_archive_removable "$archive" || return
+    done
+}
+
+# A dry-run leaves the bootstrap configuration alone, as
+# `metalk8s.configure_archive` has no test mode
 _add_archives() {
     for archive; do
-        $SALT_CALL metalk8s.configure_archive "$archive"
+        if [[ $DRY_RUN == True ]]; then
+            echo "Would add '$archive' to the bootstrap configuration"
+        else
+            $SALT_CALL metalk8s.configure_archive "$archive" || return
+        fi
     done
 }
 
 _remove_archives() {
     for archive; do
-        $SALT_CALL metalk8s.configure_archive "$archive" remove=True
+        if [[ $DRY_RUN == True ]]; then
+            echo "Would remove '$archive' from the bootstrap configuration"
+        else
+            $SALT_CALL metalk8s.configure_archive "$archive" remove=True || return
+        fi
     done
 }
 
+# The steps that need the Kubernetes API run on the salt-master: the minions
+# have no Kubernetes client.
+_salt_master_exec() {
+    "${EXEC_CONTAINER_COMMAND[@]}" "$(get_salt_container)" "$@"
+}
+
+# Versions of the ISOs the OCI registry serves, among the archives the Jinja
+# expression "$1" lists, for the pillar of an orchestrate: the master cannot
+# read the ISOs.
+_registry_versions() {
+    $SALT_CALL --out txt slsutil.renderer default_renderer=jinja \
+        string="{{ $1 | selectattr('oci') | map(attribute='version') | list | tojson }}" \
+        | cut -d' ' -f2-
+}
+
+# `run` calls a step with errexit off: return at the first failed command, as
+# the next one must not run, e.g. copy an ISO no registry node agent claims.
 _configure_archives() {
+    local versions
+    # Claim archives first: a registry node agent deletes any archive copied
+    # to its archives directory that no NodeSolutionArchive claims
+    echo "Claiming archives..."
+    versions=$(_registry_versions \
+        "salt.metalk8s.get_archives().values() | selectattr('iso')") || return
+    _salt_master_exec salt-run state.orchestrate \
+        metalk8s.orchestrate.archives.claimed \
+        saltenv="$SALTENV" \
+        pillar="{'orchestrate': {'versions': $versions}}" \
+        test="$DRY_RUN" || return
     # Mount archives
     echo "Mounting archives..."
     $SALT_CALL state.sls metalk8s.archives.mounted \
         saltenv="$SALTENV" test=$DRY_RUN \
-        --retcode-passthrough
+        --retcode-passthrough || return
+    echo "Waiting for the registry to serve archives..."
+    _salt_master_exec salt-run state.orchestrate \
+        metalk8s.orchestrate.archives.served \
+        saltenv="$SALTENV" \
+        pillar="{'orchestrate': {'versions': $versions}}" \
+        test="$DRY_RUN" || return
     # Configure repos
     salt_envs=$(salt-call --out txt slsutil.renderer \
         string="{{ salt.metalk8s.get_archives().keys() | join(' ') }}" \
-        | cut -d' ' -f2-)
-    [[ -z $salt_envs ]] && die "Cannot detect archives envs"
+        | cut -d' ' -f2-) || return
+    [[ -n $salt_envs ]] || die "Cannot detect archives envs" || return
     for salt_env in $salt_envs; do
         echo "Configuring archive $salt_env..."
         $SALT_CALL --local state.sls metalk8s.archives.configured \
@@ -122,21 +177,41 @@ _configure_archives() {
                 } \
             }" \
             test="$DRY_RUN" \
-            --retcode-passthrough
+            --retcode-passthrough || return
     done
     # Make the new version available
     echo "Making new versions available"
     $SALT_CALL state.sls metalk8s.archives saltenv="$SALTENV" test="$DRY_RUN" \
-        --retcode-passthrough
-    # Unmount
+        --retcode-passthrough || return
+    # Release the archives removed from the configuration from the registry
+    # node agents, which unmount them, then unmount the legacy ones. Directory
+    # archives count too: the bootstrap declares the SolutionArchive of its
+    # version all the same.
+    versions=$(_registry_versions "salt.metalk8s.get_archives().values()") \
+        || return
+    _salt_master_exec salt-run state.orchestrate \
+        metalk8s.orchestrate.archives.unclaimed \
+        saltenv="$SALTENV" \
+        pillar="{'orchestrate': {'versions': $versions}}" \
+        test="$DRY_RUN" || return
     $SALT_CALL state.sls metalk8s.archives.unmounted test="$DRY_RUN" \
-        --retcode-passthrough
+        --retcode-passthrough || return
 }
 
 _check_config() {
     # This call will fail if there is any invalid archive
     # configured in the bootstrap configuration file.
-    $SALT_CALL metalk8s.get_archives
+    $SALT_CALL metalk8s.get_archives || return
+    # `--rm-archive` refuses the version the cluster runs, but a hand edit can
+    # drop it: stop before the next steps remove its packages and saltenv
+    local configured missing
+    configured="salt.metalk8s.get_archives().values() | map(attribute='version') | list"
+    missing=$($SALT_CALL --out txt slsutil.renderer default_renderer=jinja \
+        string="{{ salt.metalk8s.get_running_versions() | reject('in', $configured) | join(' ') }}" \
+        | cut -d' ' -f2-) || return
+    [[ -z $missing ]] || die "MetalK8s $missing, which the cluster or one of" \
+        "its nodes runs, is no longer in the bootstrap configuration: add its" \
+        "archive back to it" || return
 }
 
 # Main
@@ -145,6 +220,9 @@ _set_env
 [ -z "$SALTENV" ] && die "saltenv not set"
 
 run "Check bootstrap configuration file" _check_config
+if (( ${#ARCHIVES_ADD[@]} + ${#ARCHIVES_RM[@]} )); then
+    run "Check archives" _check_archives
+fi
 if (( ${#ARCHIVES_ADD[@]} )); then
     run "Add archives" _add_archives "${ARCHIVES_ADD[@]}"
 fi

@@ -3,8 +3,11 @@
 {%- set available = salt.metalk8s.get_mounted_archives() %}
 {%- set ns = namespace(found_archives_to_remove=false) %}
 
+{#- `metalk8s.orchestrate.archives.unclaimed` deleted the SolutionArchive of
+    each ISO the OCI registry served, and waited until every registry node
+    agent unmounted it and deleted its copy. Only legacy ISOs are left. #}
 {%- for env, archive in available.items() %}
-  {%- if env not in desired %}
+  {%- if env not in desired and not archive.oci %}
     {%- set ns.found_archives_to_remove = true %}
 
 Unmount '{{ archive.iso }}' from '{{ archive.path }}':

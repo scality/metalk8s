@@ -72,7 +72,8 @@ get_mounted_archives:
   - mounts: {}
     logs: []
     result: {}
-  # 1. Nothing mounted under /srv/scality/metalk8s/solutions/metalk8s/
+  # 1. Nothing mounted under /srv/scality/metalk8s/solutions/metalk8s/ or
+  #    /srv/scality/metalk8s-*
   - mounts:
       /mnt/example: &other_mnt
         alt_device: /example.iso
@@ -96,6 +97,7 @@ get_mounted_archives:
         info_ret:
           name: MetalK8s
           version: "123.0.0"
+          oci: True
           iso: null
           archive: null
           path: /srv/scality/metalk8s/solutions/metalk8s/123.0.0
@@ -104,6 +106,7 @@ get_mounted_archives:
       metalk8s-123.0.0:
         name: MetalK8s
         version: "123.0.0"
+        oci: True
         iso: /srv/scality/metalk8s/archives/metalk8s-123.0.0.iso
         archive: /srv/scality/metalk8s/archives/metalk8s-123.0.0.iso
         path: /srv/scality/metalk8s/solutions/metalk8s/123.0.0
@@ -114,6 +117,7 @@ get_mounted_archives:
         info_ret:
           name: MetalK8s
           version: "124.0.0"
+          oci: True
           iso: null
           archive: null
           path: /srv/scality/metalk8s/solutions/metalk8s/124.0.0
@@ -122,15 +126,37 @@ get_mounted_archives:
       metalk8s-124.0.0:
         name: MetalK8s
         version: "124.0.0"
+        oci: True
         iso: /srv/scality/metalk8s/archives/metalk8s-124.0.0.iso
         archive: /srv/scality/metalk8s/archives/metalk8s-124.0.0.iso
         path: /srv/scality/metalk8s/solutions/metalk8s/124.0.0
-  # 5. A little bit of everything
+  # 5. Legacy archive, on its own mount point
+  - mounts:
+      /srv/scality/metalk8s-134.0.5: &legacy_metalk8s_mnt
+        alt_device: /srv/scality/releases/metalk8s-134.0.5.iso
+        info_ret:
+          name: MetalK8s
+          version: "134.0.5"
+          oci: False
+          iso: null
+          archive: null
+          path: /srv/scality/metalk8s-134.0.5
+    logs: []
+    result:
+      metalk8s-134.0.5:
+        name: MetalK8s
+        version: "134.0.5"
+        oci: False
+        iso: /srv/scality/releases/metalk8s-134.0.5.iso
+        archive: null
+        path: /srv/scality/metalk8s-134.0.5
+  # 6. A little bit of everything
   - mounts:
       /mnt/example: *other_mnt
       /srv/scality/metalk8s/solutions/metalk8s/broken: *invalid_metalk8s_mnt
       /srv/scality/metalk8s/solutions/metalk8s/123.0.0: *valid_metalk8s_mnt
       /srv/scality/metalk8s/solutions/metalk8s/124.0.0: *agent_metalk8s_mnt
+      /srv/scality/metalk8s-134.0.5: *legacy_metalk8s_mnt
     logs:
     - level: INFO
       contains: >-
@@ -140,15 +166,24 @@ get_mounted_archives:
       metalk8s-123.0.0:
         name: MetalK8s
         version: "123.0.0"
+        oci: True
         iso: /srv/scality/metalk8s/archives/metalk8s-123.0.0.iso
         archive: /srv/scality/metalk8s/archives/metalk8s-123.0.0.iso
         path: /srv/scality/metalk8s/solutions/metalk8s/123.0.0
       metalk8s-124.0.0:
         name: MetalK8s
         version: "124.0.0"
+        oci: True
         iso: /srv/scality/metalk8s/archives/metalk8s-124.0.0.iso
         archive: /srv/scality/metalk8s/archives/metalk8s-124.0.0.iso
         path: /srv/scality/metalk8s/solutions/metalk8s/124.0.0
+      metalk8s-134.0.5:
+        name: MetalK8s
+        version: "134.0.5"
+        oci: False
+        iso: /srv/scality/releases/metalk8s-134.0.5.iso
+        archive: null
+        path: /srv/scality/metalk8s-134.0.5
 
 check_pillar_keys:
   - keys: "my-simple-key"
@@ -450,19 +485,33 @@ manage_static_pod_manifest:
       Failed to commit change: Could not copy!
 
 archive_info_from_product_txt:
-  # 0. Ok - A valid ISO archive
+  # 0. Ok - A valid ISO archive, served by the OCI registry
   - archive: /my/iso
     is_file: True
     info:
-      version: 2.8.0
+      version: 136.0.0
       name: MetalK8s
     result:
-      version: 2.8.0
+      version: 136.0.0
       name: MetalK8s
+      oci: True
       iso: /my/iso
-      archive: /srv/scality/metalk8s/archives/metalk8s-2.8.0.iso
-      path: /srv/scality/metalk8s/solutions/metalk8s/2.8.0
-  # 1. Ok - A valid directory archive
+      archive: /srv/scality/metalk8s/archives/metalk8s-136.0.0.iso
+      path: /srv/scality/metalk8s/solutions/metalk8s/136.0.0
+  # 1. Ok - A development build of the first version the OCI registry serves
+  - archive: /my/iso
+    is_file: True
+    info:
+      version: 136.0.0-dev
+      name: MetalK8s
+    result:
+      version: 136.0.0-dev
+      name: MetalK8s
+      oci: True
+      iso: /my/iso
+      archive: /srv/scality/metalk8s/archives/metalk8s-136.0.0-dev.iso
+      path: /srv/scality/metalk8s/solutions/metalk8s/136.0.0-dev
+  # 2. Ok - A valid directory archive
   - archive: /my/directory
     is_dir: True
     info:
@@ -471,15 +520,29 @@ archive_info_from_product_txt:
     result:
       version: 2.8.0
       name: MetalK8s
+      oci: False
       iso: null
       archive: null
       path: /my/directory
-  # 2. Nok - Invalid path
+  # 3. Ok - A valid legacy ISO archive, kept on its own mount point
+  - archive: /my/legacy.iso
+    is_file: True
+    info:
+      version: 134.0.5
+      name: MetalK8s
+    result:
+      version: 134.0.5
+      name: MetalK8s
+      oci: False
+      iso: /my/legacy.iso
+      archive: null
+      path: /srv/scality/metalk8s-134.0.5
+  # 4. Nok - Invalid path
   - archive: /my/invalid
     info: null
     raises: True
     result: Invalid archive path /my/invalid, should be an iso or a directory.
-  # 3. Nok - Invalid name
+  # 5. Nok - Invalid name
   - archive: /my/iso
     is_file: True
     info:
@@ -487,7 +550,7 @@ archive_info_from_product_txt:
       name: Other
     raises: True
     result: Invalid archive '/my/iso', 'NAME' should be 'MetalK8s', found 'Other'.
-  # 4. Nok - Empty version
+  # 6. Nok - Empty version
   - archive: /my/iso
     is_file: True
     info:
@@ -495,6 +558,121 @@ archive_info_from_product_txt:
       name: MetalK8s
     raises: True
     result: Invalid archive '/my/iso', 'VERSION' must be provided.
+
+get_running_versions:
+  # 0. Ok - The cluster version, and every node's label, deployment and last
+  #    applied version
+  - pillar:
+      metalk8s:
+        cluster_version: 136.0.2
+        nodes:
+          node-1:
+            version: 136.0.2
+            version_in_progress: 136.0.2
+            version_applied: 136.0.1
+          node-2:
+            version: 136.0.2
+            version_in_progress: null
+            version_applied: 136.0.2
+          node-3:
+            version: 136.0.0
+    result:
+      - 136.0.0
+      - 136.0.1
+      - 136.0.2
+  # 1. Ok - No node
+  - pillar:
+      metalk8s:
+        cluster_version: 136.0.0
+        nodes: {}
+    result:
+      - 136.0.0
+  # 2. Nok - The nodes are unknown
+  - pillar:
+      metalk8s:
+        cluster_version: 136.0.0
+        nodes:
+          _errors:
+            - Failed to retrieve NodeList
+    raises: True
+    result: Unable to tell which MetalK8s versions the cluster runs
+  # 3. Nok - The cluster version is unknown
+  - pillar:
+      metalk8s:
+        cluster_version:
+          _errors:
+            - Unable to retrieve cluster version
+        nodes:
+          node-1:
+            version: 136.0.0
+    raises: True
+    result: Unable to tell which MetalK8s versions the cluster runs
+  # 4. Nok - No pillar
+  - pillar: {}
+    raises: True
+    result: Unable to tell which MetalK8s versions the cluster runs
+
+check_archive_removable:
+  # 0. Ok - No node runs the archive's version
+  - pillar:
+      metalk8s:
+        cluster_version: 136.0.0
+        nodes: &check_archive_removable_nodes
+          node-1:
+            version: 136.0.0
+            version_in_progress: null
+          node-2:
+            version: 136.0.0
+    result: True
+  # 1. Ok - The archive cannot be read
+  - invalid_path: True
+    pillar:
+      metalk8s:
+        cluster_version: 136.0.1
+        nodes: *check_archive_removable_nodes
+    result: True
+  # 2. Nok - The cluster runs the archive's version
+  - pillar:
+      metalk8s:
+        cluster_version: 136.0.1
+        nodes: *check_archive_removable_nodes
+    raises: True
+    result: "Cannot remove archive '/my/iso': the cluster runs MetalK8s 136.0.1"
+  # 3. Nok - A node still runs the archive's version
+  - pillar:
+      metalk8s:
+        cluster_version: 136.0.0
+        nodes:
+          node-1:
+            version: 136.0.0
+          node-2:
+            version: 136.0.1
+    raises: True
+    result: the cluster runs MetalK8s 136.0.1
+  # 4. Nok - A node is being deployed with the archive's version
+  - pillar:
+      metalk8s:
+        cluster_version: 136.0.0
+        nodes:
+          node-1:
+            version: 136.0.0
+            version_in_progress: 136.0.1
+    raises: True
+    result: the cluster runs MetalK8s 136.0.1
+  # 5. Nok - A node still runs the archive's version after a failed upgrade
+  - pillar:
+      metalk8s:
+        cluster_version: 136.0.2
+        nodes:
+          node-1:
+            version: 136.0.2
+            version_applied: 136.0.1
+    raises: True
+    result: the cluster runs MetalK8s 136.0.1
+  # 6. Nok - The versions the cluster runs are unknown
+  - pillar: {}
+    raises: True
+    result: "Cannot remove archive '/my/iso': Unable to tell which MetalK8s versions the cluster runs"
 
 configure_archive:
   # 0. Ok - Nominal add
@@ -534,6 +712,22 @@ configure_archive:
       archives:
         - /my/archive
     result: Archive '/my/archive' removed from bootstrap configuration
+  # 6. Nok - Remove an archive the cluster runs
+  - archive: /my/archive
+    running: True
+    remove: True
+    config:
+      archives:
+        - /my/archive
+    raises: True
+    result: the cluster runs MetalK8s
+  # 7. Ok - Remove an absent archive, without checking it
+  - archive: /my/archive
+    running: True
+    remove: True
+    config:
+      archives: []
+    result: Archive '/my/archive' already absent in bootstrap configuration
 
 backup_node:
   # 0. Ok - Backup succeed

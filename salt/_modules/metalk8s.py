@@ -19,6 +19,7 @@ import salt.loader
 import salt.template
 import salt.utils.args
 import salt.utils.files
+import salt.utils.versions
 from salt.utils.hashutils import get_hash
 
 log = logging.getLogger(__name__)
@@ -32,6 +33,10 @@ BOOTSTRAP_CONFIG = "/etc/metalk8s/bootstrap.yaml"
 # reads its own ISO from there too.
 ARCHIVES_DIR = "/srv/scality/metalk8s/archives"
 SOLUTIONS_DIR = "/srv/scality/metalk8s/solutions"
+# The registry node agent serves the ISOs of this version and later. Salt
+# mounts an older one itself, for its saltenv and its packages.
+REGISTRY_SERVED_SINCE = "136.0"
+LEGACY_MOUNT_PREFIX = "/srv/scality/metalk8s-"
 
 # The apiserver-proxy, reachable on every node, as used by the orchestrate
 # states that poll the apiserver's health endpoints.
@@ -289,13 +294,7 @@ def archive_info_from_product_txt(archive):
         )
     elif os.path.isfile(archive):
         info = archive_info_from_iso(archive)
-        info.update(
-            {
-                "iso": archive,
-                "archive": f"{ARCHIVES_DIR}/metalk8s-{info['version']}.iso",
-                "path": f"{SOLUTIONS_DIR}/metalk8s/{info['version']}",
-            }
-        )
+        info["iso"] = archive
     else:
         raise CommandExecutionError(
             f"Invalid archive path {archive}, should be an iso or a directory."
@@ -310,6 +309,25 @@ def archive_info_from_product_txt(archive):
         raise CommandExecutionError(
             f"Invalid archive '{archive}', 'VERSION' must be provided."
         )
+
+    info["oci"] = salt.utils.versions.compare(
+        info["version"], ">=", REGISTRY_SERVED_SINCE
+    )
+    if info["iso"]:
+        if info["oci"]:
+            info.update(
+                {
+                    "archive": f"{ARCHIVES_DIR}/metalk8s-{info['version']}.iso",
+                    "path": f"{SOLUTIONS_DIR}/metalk8s/{info['version']}",
+                }
+            )
+        else:
+            info.update(
+                {
+                    "archive": None,
+                    "path": f"{LEGACY_MOUNT_PREFIX}{info['version']}",
+                }
+            )
 
     return info
 
@@ -360,12 +378,14 @@ def archive_info_from_iso(path):
 
 
 def get_mounted_archives():
-    """List the MetalK8s ISOs mounted for the registry."""
+    """List the mounted MetalK8s ISOs, legacy ones included."""
     archives = {}
     active_mounts = __salt__["mount.active"]()
 
-    for mountpoint in active_mounts:
-        if not mountpoint.startswith(f"{SOLUTIONS_DIR}/metalk8s/"):
+    for mountpoint, mount_info in active_mounts.items():
+        if not mountpoint.startswith(
+            (f"{SOLUTIONS_DIR}/metalk8s/", LEGACY_MOUNT_PREFIX)
+        ):
             continue
 
         # Read the ISO through its mount point: the registry node agent sets
@@ -381,10 +401,14 @@ def get_mounted_archives():
             )
             continue
 
-        archive = f"{ARCHIVES_DIR}/metalk8s-{archive_info['version']}.iso"
-        archives[f"metalk8s-{archive_info['version']}"] = dict(
-            archive_info, iso=archive, archive=archive
-        )
+        if archive_info["oci"]:
+            archive = f"{ARCHIVES_DIR}/metalk8s-{archive_info['version']}.iso"
+            archive_info = dict(archive_info, iso=archive, archive=archive)
+        else:
+            # Salt mounts a legacy ISO itself, with autoclear: `mount` lists
+            # the ISO file.
+            archive_info = dict(archive_info, iso=mount_info["alt_device"])
+        archives[f"metalk8s-{archive_info['version']}"] = archive_info
     return archives
 
 
@@ -830,6 +854,70 @@ def write_bootstrap_config(config):
         raise CommandExecutionError(message=msg) from exc
 
 
+def get_running_versions():
+    """List the MetalK8s versions the cluster or one of its nodes runs.
+
+    A node runs the version it last applied, and the one it is labelled or
+    being deployed with: an upgrade labels it before deploying it.
+
+    CLI Examples:
+
+    .. code-block:: bash
+
+        salt-call metalk8s.get_running_versions
+    """
+    pillar = __pillar__.get("metalk8s", {})
+    cluster_version = pillar.get("cluster_version")
+    nodes = pillar.get("nodes") or {}
+    if not isinstance(cluster_version, str) or "_errors" in nodes:
+        raise CommandExecutionError(
+            "Unable to tell which MetalK8s versions the cluster runs"
+        )
+
+    running = {cluster_version}
+    for node in nodes.values():
+        running.update(
+            node.get(key)
+            for key in ("version", "version_in_progress", "version_applied")
+        )
+    # The pillar gives None for a label or annotation a node lacks, e.g.
+    # version_in_progress outside a deployment
+    running.discard(None)
+    return sorted(running)
+
+
+def check_archive_removable(archive):
+    """Raise if the cluster or one of its nodes runs the version of an archive.
+
+    An archive that cannot be read can still be removed, as nothing can run
+    from it.
+
+    CLI Examples:
+
+    .. code-block:: bash
+
+        salt-call metalk8s.check_archive_removable /path/to/metalk8s.iso
+    """
+    try:
+        version = archive_info_from_product_txt(archive)["version"]
+    except CommandExecutionError:
+        return True
+
+    try:
+        running = get_running_versions()
+    except CommandExecutionError as exc:
+        raise CommandExecutionError(
+            f"Cannot remove archive '{archive}': {exc}"
+        ) from exc
+
+    if version in running:
+        raise CommandExecutionError(
+            f"Cannot remove archive '{archive}': the cluster runs MetalK8s {version}"
+        )
+
+    return True
+
+
 def configure_archive(archive, remove=False):
     """Add (or remove) a MetalK8s archive in the bootstrap config file."""
     if not remove:
@@ -839,10 +927,11 @@ def configure_archive(archive, remove=False):
     config = get_bootstrap_config()
 
     if remove:
-        try:
+        if archive in config["archives"]:
+            check_archive_removable(archive)
             config["archives"].remove(archive)
             msg = "removed from bootstrap configuration"
-        except ValueError:
+        else:
             msg = "already absent in bootstrap configuration"
     else:
         if archive in config["archives"]:

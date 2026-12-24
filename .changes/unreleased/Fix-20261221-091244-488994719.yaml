@@ -1,0 +1,6 @@
+kind: Fix
+body: '`iso-manager.sh --dry-run` no longer adds or removes archives in the bootstrap configuration. Without `--verbose`, `iso-manager.sh` now stops at the first failed command of a step and exits with an error; it used to run the rest of the step, and exit 0 if the step''s last command succeeded.'
+time: 2026-12-21T09:12:44.488994719Z
+custom:
+    CommentId: "7907229865"
+    Pull: "5311"
