@@ -140,3 +140,40 @@ def test_a_ready_registry_is_left_alone(
         checked = True
 
     assert checked, "no rendering case has a Ready registry"
+
+
+@pytest.mark.formulas
+@pytest.mark.parametrize("template_path", [UPGRADE_PRE], indirect=True)
+def test_a_resumed_upgrade_uncordons_what_it_needs_first(
+    environment: jinja2.Environment,
+    render_contexts: Iterable[Context],
+    template_path: Path,
+) -> None:
+    """Check the nodes an interrupted upgrade left drained can run Pods again.
+
+    What runs before the nodes waits for Pods: on a single control plane
+    node they have nowhere else to run, and the registry they pull from only
+    runs on the bootstrap node. A skipped node keeps its cordon, since nothing
+    would drain it again.
+    """
+    template = environment.get_template(str(template_path))
+    context = next(iter(render_contexts))
+    nodes = context.data["pillar"]["metalk8s"]["nodes"]
+    bootstrap = {node for node in nodes if "bootstrap" in nodes[node]["roles"]}
+    masters = {node for node in nodes if "master" in nodes[node]["roles"]}
+    expected = bootstrap | (masters if len(masters) == 1 else set())
+
+    def uncordoned() -> Dict[str, Dict[str, Any]]:
+        states = salt.utils.yaml.safe_load(template.render(**context.data))
+        found = [s for s in states if "metalk8s_cordon.node_uncordoned" in states[s]]
+        return {args["name"]: args for args in (_state_args(states, s) for s in found)}
+
+    states = uncordoned()
+    assert set(states) == expected
+    assert all(args["order"] == "first" for args in states.values())
+
+    for node in nodes.values():
+        node["version"] = context.data["pillar"]["metalk8s"]["cluster_version"]
+        node["version_applied"] = node["version"]
+        node["version_in_progress"] = None
+    assert not uncordoned(), "uncordons a node the upgrade skips"

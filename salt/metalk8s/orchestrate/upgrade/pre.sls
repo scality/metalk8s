@@ -42,9 +42,28 @@ Wait for the image cache of every node:
       - sls: metalk8s.addons.image-cache-agent.deployed
 {%- endif %}
 
+{%- set bootstrap_nodes = salt.metalk8s.minions_by_role('bootstrap') %}
+{%- set cp_nodes = salt.metalk8s.minions_by_role('master') %}
+
+{#- An interrupted upgrade leaves the node it stopped on drained, while the
+    states below wait for Pods: on a single control plane node those have
+    nowhere else to run, and the registry they pull from only runs on the
+    bootstrap node. The upgrade drains these nodes again, then uncordons them,
+    unless it skips them. #}
+{%- set needed_nodes = bootstrap_nodes | list %}
+{%- if cp_nodes | length == 1 and cp_nodes[0] not in needed_nodes %}
+  {%- do needed_nodes.append(cp_nodes[0]) %}
+{%- endif %}
+{%- for node in needed_nodes if node not in skipped_nodes %}
+
+Let Pods run on {{ node }} until it is upgraded:
+  metalk8s_cordon.node_uncordoned:
+    - name: {{ node }}
+    - order: first
+{%- endfor %}
+
 # Clusters bootstrapped before the registry role existed lack this label
 # remove this in development/137.0
-{%- set bootstrap_nodes = salt.metalk8s.minions_by_role('bootstrap') %}
 {%- for node in bootstrap_nodes %}
 Ensure node {{ node }} has the registry role:
   metalk8s_kubernetes.labels_exist:
@@ -129,7 +148,6 @@ Deploy the cluster registry:
       - sls: metalk8s.addons.image-cache-agent.deployed
 {%- endif %}
 
-{%- set cp_nodes = salt.metalk8s.minions_by_role('master') %}
 {#- A node the upgrade skips is never deployed, so nothing would uncordon it
     after this drain. On a single-node cluster, that leaves the
     metalk8s-operator with nowhere to run, and the upgrade waits on it
