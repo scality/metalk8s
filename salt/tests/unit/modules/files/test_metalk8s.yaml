@@ -66,6 +66,68 @@ get_archives:
     infos: null
     raises: True
     result: "Invalid archives: list or string expected, got .*"
+  # 8. Ok - Nothing imported yet: the ISO from the pillar is read
+  - archives: null
+    pillar_archives:
+      - /my/path/iso
+    imported: []
+    infos: *get_archives_infos_iso
+    read:
+      - /my/path/iso
+    result:
+      metalk8s-2.5.0: *get_archives_infos_iso
+  # 9. Ok - Imported ISOs replace those from the pillar, which are never read
+  #    (one deleted since), directories are kept
+  - archives: null
+    pillar_archives:
+      - /my/path/iso
+      - /my/deleted/iso
+      - /my/path
+    directories:
+      - /my/path
+    imported:
+      - /srv/scality/metalk8s/archives/metalk8s-2.5.1.iso
+      - /srv/scality/metalk8s/archives/metalk8s-2.6.0.iso
+    infos:
+      - &get_archives_infos_dir_2_4
+        <<: *get_archives_infos_dir
+        version: 2.4.0
+      - &get_archives_infos_imported_2_5
+        version: 2.5.1
+        name: MetalK8s
+        iso: /srv/scality/metalk8s/archives/metalk8s-2.5.1.iso
+        archive: /srv/scality/metalk8s/archives/metalk8s-2.5.1.iso
+        path: /srv/scality/metalk8s/solutions/metalk8s/2.5.1
+      - &get_archives_infos_imported_2_6
+        version: 2.6.0
+        name: MetalK8s
+        iso: /srv/scality/metalk8s/archives/metalk8s-2.6.0.iso
+        archive: /srv/scality/metalk8s/archives/metalk8s-2.6.0.iso
+        path: /srv/scality/metalk8s/solutions/metalk8s/2.6.0
+    read:
+      - /my/path
+      - /srv/scality/metalk8s/archives/metalk8s-2.5.1.iso
+      - /srv/scality/metalk8s/archives/metalk8s-2.6.0.iso
+    result:
+      metalk8s-2.4.0: *get_archives_infos_dir_2_4
+      metalk8s-2.5.1: *get_archives_infos_imported_2_5
+      metalk8s-2.6.0: *get_archives_infos_imported_2_6
+  # 10. Ok - Only imported ISOs, the pillar lists none
+  - archives: null
+    imported:
+      - /srv/scality/metalk8s/archives/metalk8s-2.5.1.iso
+    infos: *get_archives_infos_imported_2_5
+    result:
+      metalk8s-2.5.1: *get_archives_infos_imported_2_5
+  # 11. Ok - ISOs passed as argument are read as they are, whatever is imported
+  - archives: /my/path/iso
+    imported:
+      - /srv/scality/metalk8s/archives/metalk8s-2.5.1.iso
+    infos: *get_archives_infos_iso
+    read:
+      - /my/path/iso
+    result:
+      metalk8s-2.5.0: *get_archives_infos_iso
 
 get_mounted_archives:
   # 0. Nothing mounted at all

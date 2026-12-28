@@ -353,6 +353,9 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
         invalid_path=False,
         raises=False,
         pillar_archives=None,
+        imported=None,
+        directories=None,
+        read=None,
     ):
         """
         Tests the return of `get_archives` function
@@ -370,15 +373,31 @@ class Metalk8sTestCase(TestCase, mixins.LoaderModuleMockMixin):
         if pillar_archives is not None:
             pillar_dict["metalk8s"]["archives"] = pillar_archives
 
+        glob_mock = MagicMock(return_value=imported or [])
+        isdir_mock = MagicMock(side_effect=lambda path: path in (directories or []))
+
         with patch.object(
             metalk8s, "archive_info_from_product_txt", infos_mock
-        ), patch.dict(metalk8s.__pillar__, pillar_dict):
+        ), patch.dict(metalk8s.__pillar__, pillar_dict), patch(
+            "glob.glob", glob_mock
+        ), patch(
+            "os.path.isdir", isdir_mock
+        ):
             if raises:
                 self.assertRaisesRegex(
                     CommandExecutionError, result, metalk8s.get_archives, archives
                 )
             else:
                 self.assertEqual(metalk8s.get_archives(archives), result)
+
+        if archives:
+            glob_mock.assert_not_called()
+        else:
+            glob_mock.assert_called_once_with(
+                "/srv/scality/metalk8s/archives/metalk8s-*.iso"
+            )
+        if read is not None:
+            self.assertEqual([call.args[0] for call in infos_mock.call_args_list], read)
 
     @utils.parameterized_from_cases(YAML_TESTS_CASES["get_mounted_archives"])
     def test_get_mounted_archives(self, mounts, logs, result):

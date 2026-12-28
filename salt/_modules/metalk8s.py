@@ -4,6 +4,7 @@ Module for handling MetalK8s specific calls.
 """
 
 import functools
+import glob
 import itertools
 import logging
 import os.path
@@ -389,14 +390,26 @@ def get_mounted_archives():
 
 
 def get_archives(archives=None):
-    """Get a matching between version and path from archives or
-    `metalk8s.archives` from pillar if archives is None
+    """Get the MetalK8s archives, by saltenv: those of the cluster, or those
+    given in `archives`.
+
+    The SolutionArchives are the only record of the ISOs the registry serves.
+    Only the salt-master reaches the Kubernetes API, but each SolutionArchive
+    the registry node agents claim has its copy in `ARCHIVES_DIR`, and an agent
+    deletes any copy that none claims: list those copies.
+
+    `metalk8s.archives` from the pillar (the bootstrap configuration) adds its
+    directories, and its ISOs only while no copy exists, i.e. until the
+    bootstrap imports them. An imported ISO is never read there again, so it
+    can be deleted.
 
     Arguments:
-        archives (list): list of path to directory or iso
+        archives (list): list of path to directory or iso, to read instead
     """
+    imported = []
     if not archives:
         archives = __pillar__.get("metalk8s", {}).get("archives", [])
+        imported = sorted(glob.glob(f"{ARCHIVES_DIR}/metalk8s-*.iso"))
 
     if isinstance(archives, str):
         archives = [str(archives)]
@@ -404,6 +417,10 @@ def get_archives(archives=None):
         raise CommandExecutionError(
             f"Invalid archives: list or string expected, got {archives}"
         )
+
+    if imported:
+        archives = [archive for archive in archives if os.path.isdir(archive)]
+        archives += imported
 
     res = {}
     for archive in archives:
