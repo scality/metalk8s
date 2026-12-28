@@ -1,0 +1,6 @@
+kind: Enhanced
+body: '`iso-manager.sh` imports a MetalK8s ISO of 136.0 or later through the cluster registry, without adding it to the bootstrap configuration. It declares the ISO with a `SolutionArchive`, waits for every registry node agent to claim it before copying it, and returns once every registry node serves its images. `--rm-archive` takes the ISO''s path or its version: it deletes the `SolutionArchive` and waits for every agent to unmount the ISO and delete its copy. An older ISO is still added to the bootstrap configuration and mounted at `/srv/scality/metalk8s-<version>`.'
+time: 2026-12-28T10:18:58.468288518Z
+custom:
+    CommentId: "7810027884"
+    Pull: "5311"
