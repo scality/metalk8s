@@ -1,0 +1,6 @@
+kind: Enhanced
+body: 'MetalK8s now lists the ISOs of 136.0 or later from their copies in the registry node agent''s archives directory, each one claimed by a `SolutionArchive`. The `archives` field of the bootstrap configuration only gives the ISO to install: once the bootstrap has imported it, MetalK8s no longer reads it, and the ISO file can be deleted.'
+time: 2026-12-28T10:18:51.602920133Z
+custom:
+    CommentId: "8147015435"
+    Pull: "5338"
