@@ -221,6 +221,13 @@ precheck_upgrade() {
         raises=False
 }
 
+# 134.0 mounted this ISO at the path this script runs from: once upgraded,
+# the registry node agent serves it from its own mount, and that one goes.
+remove_legacy_mount() {
+    "$SALT_CALL" --retcode-passthrough state.sls \
+        metalk8s.archives.legacy-mounts-absent saltenv="$SALTENV"
+}
+
 # patch the kube-system namespace annotation with <destination-version> input
 patch_kubesystem_namespace() {
     SALT_MASTER_CALL=("${EXEC_CONTAINER_COMMAND[@]}" "$(get_salt_container)")
@@ -255,3 +262,6 @@ run "Upgrading all nodes one by one" upgrade_nodes
 run "Launching the post-upgrade" launch_post_upgrade
 
 "$BASE_DIR"/backup.sh
+
+# Last, nothing else runs from "$BASE_DIR" once it is unmounted
+run "Removing the mount of this ISO from MetalK8s 134.0" remove_legacy_mount

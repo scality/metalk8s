@@ -454,6 +454,7 @@ def slsutil_renderer(salt_mock: SaltMock, source: str, **_kwargs: Any) -> Any:
 # Static mocks {{{
 
 register_basic("cri.get_pod_id")(MagicMock(return_value="abcd1234"))
+register_basic("mount.fstab")(MagicMock(return_value={}))
 register_basic("file.basename")(os.path.basename)
 register_basic("file.dirname")(os.path.dirname)
 register_basic("file.find")(MagicMock(return_value=[]))

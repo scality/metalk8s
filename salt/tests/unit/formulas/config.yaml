@@ -281,7 +281,7 @@ metalk8s:
             extra_context:
               version: "136.0.0"
     mounted.sls:
-      _cases:
+      _cases: &archive_layouts
         "Single MetalK8s archive (default)": {}
         "With an additional directory archive":
           pillar_overrides:
@@ -304,6 +304,8 @@ metalk8s:
           pillar_overrides:
             metalk8s:
               archives: []
+    legacy-mounts-absent.sls:
+      _cases: *archive_layouts
     unmounted.sls:
       _cases:
         "Nothing to unmount (default)": {}

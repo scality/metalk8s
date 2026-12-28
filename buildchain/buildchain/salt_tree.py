@@ -683,6 +683,7 @@ SALT_FILES: Tuple[Union[Path, targets.AtomicTarget], ...] = (
     Path("salt/metalk8s/archives/configured.sls"),
     Path("salt/metalk8s/archives/files/solution-archive.yaml.j2"),
     Path("salt/metalk8s/archives/init.sls"),
+    Path("salt/metalk8s/archives/legacy-mounts-absent.sls"),
     Path("salt/metalk8s/archives/mounted.sls"),
     Path("salt/metalk8s/archives/unmounted.sls"),
     Path("salt/metalk8s/service-configuration/deployed/init.sls"),
