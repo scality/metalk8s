@@ -1418,6 +1418,48 @@ metalk8s:
                         version_applied: 2.7.1
                       master-1:
                         version_applied: 2.7.1
+              "Registry not Ready yet": &upgrade_pre_registry
+                pillar_overrides:
+                  metalk8s:
+                    nodes:
+                      bootstrap:
+                        version_applied: 2.7.1
+                      master-1:
+                        version_applied: 2.7.1
+                      master-2:
+                        version_applied: 2.7.1
+                k8s_overrides:
+                  add:
+                    - &registry_crd
+                      apiVersion: apiextensions.k8s.io/v1
+                      kind: CustomResourceDefinition
+                      metadata:
+                        name: registries.metalk8s.scality.com
+                      status:
+                        conditions:
+                          - type: Established
+                            status: "True"
+                    - &main_registry
+                      apiVersion: metalk8s.scality.com/v1alpha1
+                      kind: Registry
+                      metadata:
+                        name: main
+                        namespace: metalk8s-registry
+                      status:
+                        conditions:
+                          - type: Ready
+                            status: "False"
+              # A resumed upgrade, once the registry serves the images
+              "Registry Ready":
+                <<: *upgrade_pre_registry
+                k8s_overrides:
+                  add:
+                    - *registry_crd
+                    - <<: *main_registry
+                      status:
+                        conditions:
+                          - type: Ready
+                            status: "True"
 
       precheck.sls:
         _cases:
