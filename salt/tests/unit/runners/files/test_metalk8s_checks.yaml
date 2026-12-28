@@ -579,6 +579,95 @@ upgrade:
     result: |-
       kube-apiserver feature gate 'StrictCostEnforcementForVAP' was removed
 
+  # 14. Success: the bootstrap node has room for the copy of the ISO
+  - &archive_copy
+    pillar:
+      metalk8s:
+        previous_major_version: 134
+        nodes:
+          bootstrap:
+            version: 134.0.1
+            roles: [bootstrap, master, etcd, ca]
+          node-1:
+            version: 134.0.1
+            roles: [node]
+    dest_version: 136.0.0
+    saltenv: metalk8s-136.0.0
+    execute_ret:
+      metalk8s.get_archives:
+        metalk8s-134.0.1:
+          iso: /srv/scality/releases/metalk8s-134.0.1.iso
+          path: /srv/scality/metalk8s-134.0.1
+        metalk8s-136.0.0:
+          iso: /srv/scality/releases/metalk8s-136.0.0.iso
+          path: /srv/scality/metalk8s-136.0.0
+      file.file_exists: false
+      file.stats:
+        size: 4294967296
+      disk.usage:
+        /:
+          available: "1048576"
+        /srv:
+          available: "4194304"
+        /srv/scality/metalk8s-136.0.0:
+          available: "0"
+    result: True
+
+  # 14.(bis) Failure: not enough room for the copy of the ISO
+  - <<: *archive_copy
+    execute_ret:
+      metalk8s.get_archives:
+        metalk8s-136.0.0:
+          iso: /srv/scality/releases/metalk8s-136.0.0.iso
+          path: /srv/scality/metalk8s-136.0.0
+      file.file_exists: false
+      file.stats:
+        size: 4294967296
+      disk.usage:
+        /:
+          available: "8388608"
+        /srv:
+          available: "4194303"
+    expect_raise: True
+    result: |-
+      Not enough space on bootstrap to copy /srv/scality/releases/metalk8s-136.0.0.iso to /srv/scality/metalk8s/archives/metalk8s-136.0.0.iso: 4096 MiB needed, 4095 MiB available on /srv
+
+  # 14.(ter) Success: the ISO was copied already, by an interrupted upgrade
+  - <<: *archive_copy
+    execute_ret:
+      metalk8s.get_archives:
+        metalk8s-136.0.0:
+          iso: /srv/scality/releases/metalk8s-136.0.0.iso
+          path: /srv/scality/metalk8s/solutions/metalk8s/136.0.0
+      file.file_exists: true
+      file.stats:
+        size: 4294967296
+      disk.usage:
+        /:
+          available: "0"
+    result: True
+
+  # 14.(quater) Success: a directory archive is not copied
+  - <<: *archive_copy
+    execute_ret:
+      metalk8s.get_archives:
+        metalk8s-136.0.0:
+          iso: null
+          path: /srv/scality/metalk8s-136.0.0
+      file.file_exists: false
+      disk.usage:
+        /:
+          available: "0"
+    result: True
+
+  # 14.(quinquies) Failure: the archives cannot be listed on the bootstrap node
+  - <<: *archive_copy
+    execute_ret:
+      metalk8s.get_archives: "ERROR: Invalid archive path /srv/scality/releases/gone.iso"
+    expect_raise: True
+    result: |-
+      Unable to list the archives on bootstrap, to check the space the copy of the ISO needs: ERROR: Invalid archive path /srv/scality/releases/gone.iso
+
 downgrade:
   # 1. Success: nominal (minor downgrade)
   - pillar:

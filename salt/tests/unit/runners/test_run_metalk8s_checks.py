@@ -132,6 +132,7 @@ class Metalk8sChecksTestCase(TestCase, mixins.LoaderModuleMockMixin):
         expect_raise=False,
         nodes_ret=True,
         minions_ret=True,
+        execute_ret=None,
         **kwargs
     ):
         """
@@ -147,7 +148,15 @@ class Metalk8sChecksTestCase(TestCase, mixins.LoaderModuleMockMixin):
                 return pillar.get("metalk8s")
             return None
 
-        salt_dict = {"salt.cmd": MagicMock(side_effect=cmd_mock)}
+        def execute_mock(tgt, fun, **_kwargs):
+            # The function of the source version runs on the minion, with
+            # no answer for one it does not know.
+            return {tgt: (execute_ret or {}).get(fun)}
+
+        salt_dict = {
+            "salt.cmd": MagicMock(side_effect=cmd_mock),
+            "salt.execute": MagicMock(side_effect=execute_mock),
+        }
 
         module_mocks = {"nodes": nodes_mock, "minions": minions_mock}
 

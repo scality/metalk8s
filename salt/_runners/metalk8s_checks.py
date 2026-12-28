@@ -18,6 +18,11 @@ MINIONS_PING_TIMEOUT = 10
 MINIONS_PING_ATTEMPTS = 6
 MINIONS_PING_INTERVAL = 10
 
+# Where `metalk8s.archives.mounted` copies an ISO the cluster registry serves,
+# keep in sync with `ARCHIVES_DIR` in `_modules/metalk8s.py`.
+ARCHIVES_DIR = "/srv/scality/metalk8s/archives"
+MIB = 1024 * 1024
+
 # The image cache agent labels each node with the status of every ImageCache
 # that selects it, under this prefix followed by the resource name.
 IMAGE_CACHE_LABEL_PREFIX = "image-cache.scality.com/"
@@ -377,6 +382,58 @@ def _parse_feature_gate_value(value):
     return None
 
 
+def _archive_copy_errors(saltenv, nodes_info):
+    """List the bootstrap nodes without room for the copy of the ISO.
+
+    The upgrade copies the ISO next to the ones the cluster registry serves,
+    see `metalk8s.archives.mounted`, on the bootstrap node. This runs before
+    the execution modules of the destination are synced: only those of the
+    source version, which list archives the same way, are called.
+    """
+    errors = []
+    destination = f"{ARCHIVES_DIR}/{saltenv}.iso"
+
+    for minion, info in sorted(nodes_info.items()):
+        if "bootstrap" not in info.get("roles", []):
+            continue
+
+        def call(fun, *args, minion=minion):
+            return __salt__["salt.execute"](minion, fun, arg=args).get(minion)
+
+        archives = call("metalk8s.get_archives")
+        if not isinstance(archives, dict):
+            errors.append(
+                f"Unable to list the archives on {minion}, to check the space the "
+                f"copy of the ISO needs: {archives}"
+            )
+            continue
+
+        iso = (archives.get(saltenv) or {}).get("iso")
+        if not iso or call("file.file_exists", destination):
+            continue
+
+        size = call("file.stats", iso)["size"]
+        usage = call("disk.usage")
+        # The filesystem the copy lands on: the deepest mount point above it.
+        mountpoint = max(
+            (
+                mount
+                for mount in usage
+                if destination.startswith(mount.rstrip("/") + "/")
+            ),
+            key=len,
+        )
+        available = int(usage[mountpoint]["available"]) * 1024
+        if available < size:
+            errors.append(
+                f"Not enough space on {minion} to copy {iso} to {destination}: "
+                f"{size // MIB} MiB needed, {available // MIB} MiB available on "
+                f"{mountpoint}"
+            )
+
+    return errors
+
+
 def _apiserver_feature_gates_errors(feature_gates):
     """List the feature gates kube-apiserver would refuse after the upgrade"""
     errors = []
@@ -486,6 +543,8 @@ def upgrade(dest_version, saltenv, raises=True):
     minions_ready = minions(minion_list=metalk8s_pillar["nodes"].keys(), raises=False)
     if minions_ready is not True:
         errors.extend(minions_ready["errors"])
+    else:
+        errors.extend(_archive_copy_errors(saltenv, metalk8s_pillar["nodes"]))
 
     return _handle_errors(errors, raises)
 
