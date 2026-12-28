@@ -68,6 +68,65 @@ Upgrade
       The version prefix metalk8s-**X.Y.Z** must be the *new* MetalK8s version
       you want to upgrade to.
 
+Upgrading from 134.0
+********************
+
+In |version|, a registry in the cluster serves the MetalK8s container
+images. 134.0 runs no such registry: the upgrade from 134.0 brings it up
+before it upgrades etcd, the API servers and the nodes.
+
+#. From the :term:`Bootstrap node`, add the new ISO with the script of 134.0,
+   which mounts it at ``/srv/scality/metalk8s-``\ |version|:
+
+   .. parsed-literal::
+
+      /srv/scality/metalk8s-134.0.X/iso-manager.sh -a <path_to_iso>
+
+#. Check the environment, then launch the upgrade, from that mount:
+
+   .. parsed-literal::
+
+      /srv/scality/metalk8s-|version|/upgrade.sh --dry-run --verbose
+      /srv/scality/metalk8s-|version|/upgrade.sh
+
+Disk space
+----------
+
+The upgrade copies the new ISO to ``/srv/scality/metalk8s/archives/`` on the
+Bootstrap node, and the pre-checks refuse to start without room for it.
+Every node also stores the images it starts from, before the registry
+serves anything, under ``/var/lib/image-cache``: about 1.5 GB on a control
+plane node that also runs etcd, and 850 MB on a worker node. The download
+needs up to 850 MB more, in ``/var/lib/metalk8s``.
+
+What the upgrade does
+---------------------
+
+- The Bootstrap node takes the images it starts from out of the ISO, and
+  mounts the ISO again at
+  ``/srv/scality/metalk8s/solutions/metalk8s/``\ |version|, where the
+  registry serves it from.
+- Every other node downloads, from the Bootstrap node, the images it starts
+  from, then the registry comes up. Until a node is upgraded, its Pods keep
+  pulling the 134.0 images from the Bootstrap node.
+- Last, ``upgrade.sh`` removes the mount at
+  ``/srv/scality/metalk8s-``\ |version| it ran from. A failed upgrade keeps
+  that mount: run ``upgrade.sh`` from it again to resume.
+
+Keep the 134.0 ISO file where it is until every node runs |version|: the
+nodes not upgraded yet pull their images from it.
+
+After the upgrade
+-----------------
+
+The scripts of |version| are in
+``/srv/scality/metalk8s/solutions/metalk8s/``\ |version|. The 134.0 ISO stays
+mounted where it was. Once every node runs |version|, remove it:
+
+.. parsed-literal::
+
+   /srv/scality/metalk8s/solutions/metalk8s/|version|/iso-manager.sh -r <path_to_134.0_iso>
+
 Resuming an Interrupted Upgrade
 *******************************
 
