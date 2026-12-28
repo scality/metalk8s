@@ -19,7 +19,7 @@ trap 'rm -rf "$ISO_ROOT"' EXIT
 install_tools() {
     sudo apt-get -o DPkg::Lock::Timeout=600 update
     sudo apt-get -o DPkg::Lock::Timeout=600 install -y genisoimage jq
-    curl --fail -Lo crane.tar.gz "https://github.com/google/go-containerregistry/releases/download/v${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz"
+    curl --fail --retry 5 --retry-all-errors -Lo crane.tar.gz "https://github.com/google/go-containerregistry/releases/download/v${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz"
     tar xvf crane.tar.gz crane
 }
 
