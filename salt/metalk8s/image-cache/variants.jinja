@@ -29,3 +29,20 @@
         }
       }) %}
 {%- endfor %}
+
+{#- The variants whose node selector this minion matches. Empty where the
+    pillar does not list the minion: the master rendering an orchestrate, or a
+    bootstrap in local mode, whose pillar has no nodes. #}
+{%- set node_variants = [] %}
+{%- set node = pillar.metalk8s.get('nodes', {}).get(grains.id) %}
+{%- if node %}
+  {%- set node_labels = [] %}
+  {%- for role in node.roles %}
+    {%- do node_labels.append('node-role.kubernetes.io/' ~ role) %}
+  {%- endfor %}
+  {%- for variant, resource in image_cache_variants.items() %}
+    {%- if resource.node_selector.keys() | reject('in', node_labels) | list | length == 0 %}
+      {%- do node_variants.append(variant) %}
+    {%- endif %}
+  {%- endfor %}
+{%- endif %}

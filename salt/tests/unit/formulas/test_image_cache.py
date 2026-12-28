@@ -28,6 +28,7 @@ from tests.unit.formulas.fixtures.rendered import (
 IMAGE_CACHE_INSTALLED = Path("metalk8s/image-cache/installed.sls")
 IMAGE_CACHE_PROVISIONED = Path("metalk8s/image-cache/provisioned.sls")
 IMAGE_CACHE_PULLED = Path("metalk8s/image-cache/pulled.sls")
+IMAGE_CACHE_FETCHED = Path("metalk8s/image-cache/fetched.sls")
 IMAGE_CACHE_RESOURCES = Path("metalk8s/addons/image-cache-agent/deployed/resources.sls")
 BOOTSTRAP_LOCAL = Path("metalk8s/roles/bootstrap/local.sls")
 EARLY_STAGE_BOOTSTRAP = Path("metalk8s/roles/internal/early-stage-bootstrap.sls")
@@ -631,6 +632,24 @@ def test_the_registry_role_lands_before_the_image_caches(
     ), "no rendering case labels the registry role, the order went unchecked"
 
 
+@pytest.mark.formulas
+@pytest.mark.parametrize("template_path", [IMAGE_CACHE_PROVISIONED], indirect=True)
+def test_provisioning_renders_without_the_nodes(
+    environment: jinja2.Environment,
+    render_contexts: Iterable[Context],
+    template_path: Path,
+) -> None:
+    """Check the bootstrap can render it before the cluster exists.
+
+    `bootstrap.sh` and `restore.sh` apply it in local mode, where the pillar
+    comes from the bootstrap configuration alone and lists no node.
+    """
+    template = environment.get_template(str(template_path))
+    for context in render_contexts:
+        del context.data["pillar"]["metalk8s"]["nodes"]
+        assert template.render(**context.data), context.id
+
+
 def _expected_cache_names(metalk8s_versions: Any) -> Set[str]:
     """Return the names of the ImageCache resources of the current version."""
     return {
@@ -746,6 +765,7 @@ def _declared_ids(
         # Each way to fill the cache includes `installed.sls`.
         (IMAGE_CACHE_INSTALLED, IMAGE_CACHE_PROVISIONED),
         (IMAGE_CACHE_INSTALLED, IMAGE_CACHE_PULLED),
+        (IMAGE_CACHE_INSTALLED, IMAGE_CACHE_FETCHED),
     ],
 )
 def test_no_two_sls_applied_together_share_a_state_id(

@@ -379,6 +379,43 @@ metalk8s:
             kubelet:
               container_engine: ""
 
+    fetched.sls:
+      _cases:
+        "Containerd, a control-plane node (default)": {}
+        "Containerd, a worker node":
+          pillar_overrides:
+            metalk8s:
+              nodes:
+                bootstrap:
+                  roles:
+                    - node
+                  version: 2.7.1
+        "Containerd, an etcd node":
+          pillar_overrides:
+            metalk8s:
+              nodes:
+                bootstrap:
+                  roles:
+                    - etcd
+                  version: 2.7.1
+        "Containerd, a not Ready repositories endpoint first":
+          pillar_overrides:
+            metalk8s:
+              endpoints:
+                repositories:
+                  - ip: 10.0.0.1
+                    ports:
+                      http: 8080
+                    ready: false
+                  - ip: 10.0.0.2
+                    ports:
+                      http: 8080
+                    ready: true
+        "Without any container engine":
+          pillar_overrides:
+            kubelet:
+              container_engine: ""
+
     pulled.sls:
       _cases:
         # The registry comes from the `metalk8s_registry` ext_pillar
