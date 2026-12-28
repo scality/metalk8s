@@ -7,9 +7,10 @@
 {%- set archives = salt.metalk8s.get_archives() %}
 {#- The registry node agent mounts the ISOs again after a reboot, once this
     Pod runs already: watch the directory holding them, so their mounts
-    propagate into the container. #}
+    propagate into the container. Sorted, as `unique` returns a set: a manifest
+    in another order would restart this Pod. #}
 {%- set iso_roots = archives.values() | selectattr("iso") | map(attribute="path")
-                    | map("regex_replace", "/[^/]+$", "") | unique | list %}
+                    | map("regex_replace", "/[^/]+$", "") | unique | sort %}
 {%- set solutions = pillar.metalk8s.get('solutions', {}).get('available', {}) %}
 
 {%- set image_name = 'nginx' %}

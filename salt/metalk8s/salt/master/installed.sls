@@ -10,9 +10,11 @@
 {%- set archives = salt.metalk8s.get_archives() %}
 {#- The registry node agent mounts the ISOs again after a reboot, once the
     salt-master runs already: watch the directory holding them, so their
-    mounts propagate into the container. #}
+    mounts propagate into the container. Sorted, as `unique` returns a set: a
+    manifest in another order would restart the salt-master, and kill the
+    upgrade it runs. #}
 {%- set iso_roots = archives.values() | selectattr("iso") | map(attribute="path")
-                    | map("regex_replace", "/[^/]+$", "") | unique | list %}
+                    | map("regex_replace", "/[^/]+$", "") | unique | sort %}
 
 {%- set solution_archives = {} %}
 {%- set solutions_available = salt.metalk8s_solutions.list_available() %}

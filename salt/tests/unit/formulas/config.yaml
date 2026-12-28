@@ -1616,6 +1616,11 @@ metalk8s:
 
   salt:
     master:
+      installed.sls:
+        _cases:
+          "Single MetalK8s archive (default)": {}
+          "With an additional legacy archive": *repo_legacy_archive
+
       certs:
         salt-api.sls:
           _cases:

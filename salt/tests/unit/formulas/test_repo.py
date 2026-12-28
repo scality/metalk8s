@@ -8,7 +8,7 @@ version runs Pods that pull them until the ISO is removed.
 
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, List
+from typing import Any, Callable, Dict, Iterable, List
 from unittest.mock import MagicMock
 
 import jinja2
@@ -20,6 +20,7 @@ from tests.unit.formulas.fixtures.context import Context
 
 REPO_CONFIGURED = Path("metalk8s/repo/configured.sls")
 REPO_INSTALLED = Path("metalk8s/repo/installed.sls")
+SALT_MASTER_INSTALLED = Path("metalk8s/salt/master/installed.sls")
 NGINX_CONF = Path("metalk8s/repo/files/nginx.conf.j2")
 
 # A location serving the boot cache tarballs of one ISO, and where it reads them.
@@ -35,6 +36,7 @@ CONFIG_DIR = "/var/lib/metalk8s/repositories/conf.d"
 REGISTRY_VARIABLES = f"{CONFIG_DIR}/90-registry-config.inc"
 REMOVE_VARIABLES = "Remove MetalK8s registry variables"
 MANIFEST_STATE = "Install repositories manifest"
+SALT_MASTER_STATE = "Install and start salt master manifest"
 # A version no archive of any case is configured with.
 UNCONFIGURED_ENV = "metalk8s-99.0.0"
 
@@ -207,3 +209,44 @@ def test_the_134_modules_can_configure_the_repositories(
         rendered = template.render(**context.data)
         assert "Remove MetalK8s registry" not in rendered, context.id
         monkeypatch.undo()
+
+
+@pytest.mark.formulas
+@pytest.mark.parametrize(
+    "template_path,state_id",
+    [
+        (REPO_INSTALLED, MANIFEST_STATE),
+        (SALT_MASTER_INSTALLED, SALT_MASTER_STATE),
+    ],
+    indirect=["template_path"],
+)
+def test_static_pods_mount_the_iso_roots_in_a_stable_order(
+    environment: jinja2.Environment,
+    render_contexts: Iterable[Context],
+    template_path: Path,
+    state_id: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Check the manifest does not change from one run to the next.
+
+    A reordered manifest restarts the Pod: that of the Salt master kills the
+    upgrade it runs. The `unique` filter of Salt returns a set for a generator,
+    whose order changes with each process.
+    """
+    template = environment.get_template(str(template_path))
+    set_orders: List[Callable[[Any], Any]] = [
+        lambda values: sorted(set(values)),
+        lambda values: sorted(set(values), reverse=True),
+    ]
+    checked = False
+
+    for context in render_contexts:
+        roots = []
+        for unique in set_orders:
+            monkeypatch.setitem(environment.filters, "unique", unique)
+            states = salt.utils.yaml.safe_load(template.render(**context.data))
+            roots.append(_state_args(states, state_id)["context"]["iso_roots"])
+        assert roots[0] == roots[1], context.id
+        checked = checked or len(roots[0]) > 1
+
+    assert checked, "no rendering case mounts two ISO roots"
