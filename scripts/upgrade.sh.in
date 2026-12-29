@@ -108,7 +108,11 @@ flush_and_refresh_mine() {
     # mine.update writes a clean cache from scratch.
     # Run on all minions so the master has a clean, up-to-date mine cache for
     # the entire cluster before any upgrade state queries it.
+    # Refresh the pillar first: it holds the `mine_functions`, and a minion that
+    # loaded it while no apiserver answered, after a power cut for instance, has
+    # none in memory. mine.update then sends nothing, without failing.
     SALT_MASTER_CALL=("${EXEC_CONTAINER_COMMAND[@]}" "$(get_salt_container)")
+    "${SALT_MASTER_CALL[@]}" salt '*' saltutil.refresh_pillar wait=True
     "${SALT_MASTER_CALL[@]}" salt '*' mine.flush
     "${SALT_MASTER_CALL[@]}" salt '*' mine.update
 }
