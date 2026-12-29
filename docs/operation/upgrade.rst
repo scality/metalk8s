@@ -93,11 +93,14 @@ Disk space
 ----------
 
 The upgrade copies the new ISO to ``/srv/scality/metalk8s/archives/`` on the
-Bootstrap node, and the pre-checks refuse to start without room for it.
-Every node also stores the images it starts from, before the registry
-serves anything, under ``/var/lib/image-cache``: about 1.5 GB on a control
-plane node that also runs etcd, and 850 MB on a worker node. The download
-needs up to 850 MB more, in ``/var/lib/metalk8s``.
+Bootstrap node. Every node also stores the images it starts from, before the
+registry serves anything, under ``/var/lib/image-cache``: about 1.5 GB on a
+control plane node that also runs etcd, and 850 MB on a worker node. The
+download needs up to 850 MB more, in ``/var/lib/metalk8s``.
+
+The pre-checks refuse to start if a node lacks room for these. They do not
+count the space containerd needs to import the images, in
+``/var/lib/containerd``.
 
 What the upgrade does
 ---------------------

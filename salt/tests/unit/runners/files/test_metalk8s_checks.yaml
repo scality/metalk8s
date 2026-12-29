@@ -579,94 +579,210 @@ upgrade:
     result: |-
       kube-apiserver feature gate 'StrictCostEnforcementForVAP' was removed
 
-  # 14. Success: the bootstrap node has room for the copy of the ISO
-  - &archive_copy
+  # 14. Success: every node has exactly the room it needs. The bootstrap node
+  # takes the ISO and every boot cache on the same filesystem
+  - &disk_space
     pillar:
       metalk8s:
         previous_major_version: 134
         nodes:
-          bootstrap:
+          bootstrap: &disk_space_bootstrap
             version: 134.0.1
+            version_applied: 134.0.1
             roles: [bootstrap, master, etcd, ca]
-          node-1:
+          master-1: &disk_space_master
             version: 134.0.1
+            version_applied: 134.0.1
+            roles: [master, etcd]
+          node-1: &disk_space_worker
+            version: 134.0.1
+            version_applied: 134.0.1
             roles: [node]
     dest_version: 136.0.0
     saltenv: metalk8s-136.0.0
-    execute_ret:
-      metalk8s.get_archives:
-        metalk8s-134.0.1:
-          iso: /srv/scality/releases/metalk8s-134.0.1.iso
-          path: /srv/scality/metalk8s-134.0.1
-        metalk8s-136.0.0:
-          iso: /srv/scality/releases/metalk8s-136.0.0.iso
-          path: /srv/scality/metalk8s-136.0.0
-      file.file_exists: false
-      file.stats:
-        size: 4294967296
-      disk.usage:
-        /:
-          available: "1048576"
-        /srv:
-          available: "4194304"
-        /srv/scality/metalk8s-136.0.0:
-          available: "0"
+    minions:
+      bootstrap: &disk_space_bootstrap_minion
+        archives: &disk_space_archives
+          metalk8s-134.0.1:
+            iso: /srv/scality/releases/metalk8s-134.0.1.iso
+            path: /srv/scality/metalk8s-134.0.1
+          metalk8s-136.0.0:
+            iso: /srv/scality/releases/metalk8s-136.0.0.iso
+            path: /srv/scality/metalk8s-136.0.0
+        files: &disk_space_files
+          /srv/scality/releases/metalk8s-136.0.0.iso: 4294967296 # 4096 MiB
+          /srv/scality/metalk8s-136.0.0/images/metalk8s-boot-cache-worker-136.0.0.tar: 838860800 # 800 MiB
+          /srv/scality/metalk8s-136.0.0/images/metalk8s-boot-cache-control-plane-136.0.0.tar: 629145600 # 600 MiB
+          /srv/scality/metalk8s-136.0.0/images/metalk8s-boot-cache-etcd-136.0.0.tar: 104857600 # 100 MiB
+          /srv/scality/metalk8s-136.0.0/images/metalk8s-boot-cache-registry-136.0.0.tar: 314572800 # 300 MiB
+          /srv/scality/metalk8s-136.0.0/images/metalk8s-boot-cache-bootstrap-136.0.0.tar: 838860800 # 800 MiB
+        disks:
+          /: {available: "6856704"} # 4096 + 2600 MiB
+          /srv/scality/metalk8s-136.0.0: {available: "0"}
+      # 1500 MiB of boot caches, and the largest tarball, 800 MiB
+      master-1: &disk_space_master_minion
+        disks:
+          /: {available: "0"}
+          /var: {available: "2355200"}
+      node-1: &disk_space_worker_minion
+        disks:
+          /: {available: "1638400"}
+          /var/lib/image: {available: "0"}
     result: True
 
-  # 14.(bis) Failure: not enough room for the copy of the ISO
-  - <<: *archive_copy
-    execute_ret:
-      metalk8s.get_archives:
-        metalk8s-136.0.0:
-          iso: /srv/scality/releases/metalk8s-136.0.0.iso
-          path: /srv/scality/metalk8s-136.0.0
-      file.file_exists: false
-      file.stats:
-        size: 4294967296
-      disk.usage:
-        /:
-          available: "8388608"
-        /srv:
-          available: "4194303"
+  # 14.(bis) Failure: 1 KiB short on every node, each one is named
+  - <<: *disk_space
+    minions:
+      bootstrap:
+        archives: *disk_space_archives
+        files: *disk_space_files
+        disks:
+          /: {available: "6856703"}
+      master-1:
+        disks:
+          /: {available: "99999999"}
+          /var: {available: "2355199"}
+      node-1:
+        disks:
+          /: {available: "1638399"}
+    raises: False
+    result:
+      retcode: 1
+      errors:
+        - "Not enough space on bootstrap in /: 6695 MiB available, 6696 MiB needed (4096 MiB in /srv/scality/metalk8s/archives, 2600 MiB in /var/lib/image-cache)"
+        - "Not enough space on master-1 in /var: 2299 MiB available, 2300 MiB needed (1500 MiB in /var/lib/image-cache, 800 MiB in /var/lib/metalk8s/boot-cache)"
+        - "Not enough space on node-1 in /: 1599 MiB available, 1600 MiB needed (800 MiB in /var/lib/image-cache, 800 MiB in /var/lib/metalk8s/boot-cache)"
+
+  # 14.(ter) Failure: each filesystem is checked for what lands on it
+  - <<: *disk_space
+    minions:
+      bootstrap:
+        archives: *disk_space_archives
+        files: *disk_space_files
+        disks:
+          /: {available: "99999999"}
+          /srv: {available: "4194303"}
+      master-1: *disk_space_master_minion
+      node-1:
+        disks:
+          /: {available: "99999999"}
+          /var/lib/image-cache: {available: "819199"}
+    raises: False
+    result:
+      retcode: 1
+      errors:
+        - "Not enough space on bootstrap in /srv: 4095 MiB available, 4096 MiB needed (4096 MiB in /srv/scality/metalk8s/archives)"
+        - "Not enough space on node-1 in /var/lib/image-cache: 799 MiB available, 800 MiB needed (800 MiB in /var/lib/image-cache)"
+
+  # 14.(quater) Success: an interrupted upgrade already copied the ISO and
+  # filled the caches, apart from the etcd one of a node
+  - <<: *disk_space
+    minions:
+      bootstrap:
+        archives: *disk_space_archives
+        files:
+          <<: *disk_space_files
+          /srv/scality/metalk8s/archives/metalk8s-136.0.0.iso: 4294967296
+          /var/lib/image-cache/worker-136-0-0/.image-cache-agent.json: 1
+          /var/lib/image-cache/control-plane-136-0-0/.image-cache-agent.json: 1
+          /var/lib/image-cache/etcd-136-0-0/.image-cache-agent.json: 1
+          /var/lib/image-cache/registry-136-0-0/.image-cache-agent.json: 1
+          /var/lib/image-cache/bootstrap-136-0-0/.image-cache-agent.json: 1
+        disks:
+          /: {available: "0"}
+      master-1:
+        files:
+          /var/lib/image-cache/worker-136-0-0/.image-cache-agent.json: 1
+          /var/lib/image-cache/control-plane-136-0-0/.image-cache-agent.json: 1
+        disks:
+          /: {available: "204800"}
+      node-1:
+        files:
+          /var/lib/image-cache/worker-136-0-0/.image-cache-agent.json: 1
+        disks:
+          /: {available: "0"}
+    result: True
+
+  # 14.(quinquies) Success: a directory archive is not copied, the boot caches
+  # still come from it
+  - <<: *disk_space
+    minions:
+      bootstrap:
+        archives:
+          metalk8s-136.0.0:
+            iso: null
+            path: /srv/scality/metalk8s-136.0.0
+        files: *disk_space_files
+        disks:
+          /: {available: "2662400"}
+      master-1: *disk_space_master_minion
+      node-1: *disk_space_worker_minion
+    result: True
+
+  # 14.(sexies) Success: a node never deployed gets its cache once it is
+  - <<: *disk_space
+    pillar:
+      metalk8s:
+        previous_major_version: 134
+        nodes:
+          bootstrap: *disk_space_bootstrap
+          master-1: *disk_space_master
+          node-1:
+            version: 134.0.1
+            version_applied: null
+            roles: [node]
+    minions:
+      bootstrap: *disk_space_bootstrap_minion
+      master-1: *disk_space_master_minion
+      node-1:
+        disks:
+          /: {available: "0"}
+    result: True
+
+  # 14.(septies) Failure: the archives cannot be listed on the bootstrap node
+  - <<: *disk_space
+    minions:
+      bootstrap:
+        archives: "ERROR: Invalid archive path /srv/scality/releases/gone.iso"
     expect_raise: True
     result: |-
-      Not enough space on bootstrap to copy /srv/scality/releases/metalk8s-136.0.0.iso to /srv/scality/metalk8s/archives/metalk8s-136.0.0.iso: 4096 MiB needed, 4095 MiB available on /srv
+      Unable to list the archives on bootstrap, to check the disk space the upgrade needs: ERROR: Invalid archive path /srv/scality/releases/gone.iso
 
-  # 14.(ter) Success: the ISO was copied already, by an interrupted upgrade
-  - <<: *archive_copy
-    execute_ret:
-      metalk8s.get_archives:
-        metalk8s-136.0.0:
-          iso: /srv/scality/releases/metalk8s-136.0.0.iso
-          path: /srv/scality/metalk8s/solutions/metalk8s/136.0.0
-      file.file_exists: true
-      file.stats:
-        size: 4294967296
-      disk.usage:
-        /:
-          available: "0"
-    result: True
-
-  # 14.(quater) Success: a directory archive is not copied
-  - <<: *archive_copy
-    execute_ret:
-      metalk8s.get_archives:
-        metalk8s-136.0.0:
-          iso: null
-          path: /srv/scality/metalk8s-136.0.0
-      file.file_exists: false
-      disk.usage:
-        /:
-          available: "0"
-    result: True
-
-  # 14.(quinquies) Failure: the archives cannot be listed on the bootstrap node
-  - <<: *archive_copy
-    execute_ret:
-      metalk8s.get_archives: "ERROR: Invalid archive path /srv/scality/releases/gone.iso"
+  # 14.(octies) Failure: the ISO of the destination is not listed
+  - <<: *disk_space
+    minions:
+      bootstrap:
+        archives:
+          metalk8s-134.0.1:
+            iso: /srv/scality/releases/metalk8s-134.0.1.iso
+            path: /srv/scality/metalk8s-134.0.1
     expect_raise: True
     result: |-
-      Unable to list the archives on bootstrap, to check the space the copy of the ISO needs: ERROR: Invalid archive path /srv/scality/releases/gone.iso
+      No archive of metalk8s-136.0.0 on bootstrap, add it before upgrading
+
+  # 14.(nonies) Failure: a boot cache is missing from the ISO
+  - <<: *disk_space
+    minions:
+      bootstrap:
+        archives: *disk_space_archives
+        files:
+          /srv/scality/releases/metalk8s-136.0.0.iso: 4294967296
+        disks:
+          /: {available: "99999999"}
+    expect_raise: True
+    result: |-
+      Unable to read the size of /srv/scality/metalk8s-136.0.0/images/metalk8s-boot-cache-worker-136.0.0.tar on bootstrap: ERROR: No such file
+
+  # 14.(decies) Failure: the disk usage of a node is unknown
+  - <<: *disk_space
+    minions:
+      bootstrap: *disk_space_bootstrap_minion
+      master-1: *disk_space_master_minion
+      node-1:
+        disks: "ERROR: df failed"
+    expect_raise: True
+    result: |-
+      Unable to read the disk usage of node-1: ERROR: df failed
 
 downgrade:
   # 1. Success: nominal (minor downgrade)
