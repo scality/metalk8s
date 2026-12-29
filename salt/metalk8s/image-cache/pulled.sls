@@ -1,7 +1,7 @@
 {%- from "metalk8s/map.jinja" import image_cache with context %}
 {%- from "metalk8s/map.jinja" import kubelet with context %}
 {%- from "metalk8s/repo/macro.sls" import build_image_name with context %}
-{%- from "metalk8s/image-cache/variants.jinja" import image_cache_variants with context %}
+{%- from "metalk8s/image-cache/variants.jinja" import image_cache_variants, node_variants with context %}
 
 {#- Fills the image cache of a new node from the cluster registry, with every
     variant its roles call for: the static Pods and the CNI of the node start
@@ -19,6 +19,10 @@
 
 {%- if kubelet.container_engine == 'containerd' %}
 
+{%- if not node_variants %}
+  {{ raise('No boot cache variant for ' ~ grains.id ~ ': the pillar does not list this node') }}
+{%- endif %}
+
 {%- set registry = pillar.metalk8s.get('registry') or {} %}
 {%- set mirrors = [] %}
 {%- for endpoint in registry.get('endpoints') or [] %}
@@ -30,18 +34,6 @@
         ~ (registry.get('_errors') or ['empty pillar']) | join(', ')
      ) }}
 {%- endif %}
-
-{#- The variants whose node selector the node matches. #}
-{%- set node_labels = [] %}
-{%- for role in pillar.metalk8s.nodes[grains.id].roles %}
-  {%- do node_labels.append('node-role.kubernetes.io/' ~ role) %}
-{%- endfor %}
-{%- set variants = [] %}
-{%- for variant, resource in image_cache_variants.items() %}
-  {%- if resource.node_selector.keys() | reject('in', node_labels) | list | length == 0 %}
-    {%- do variants.append(variant) %}
-  {%- endif %}
-{%- endfor %}
 
 include:
   - .installed
@@ -55,7 +47,7 @@ Install the cluster registry CA:
     - mode: '0644'
     - makedirs: true
 
-{%- for variant in variants %}
+{%- for variant in node_variants %}
   {%- set resource = image_cache_variants[variant] %}
 
 Pull the {{ variant }} boot cache from the registry:
@@ -86,7 +78,7 @@ Import the pulled boot cache archives into containerd:
     - service.restart:
       - name: containerd-image-preload.service
     - onchanges:
-{%- for variant in variants %}
+{%- for variant in node_variants %}
       - metalk8s_image_cache: Pull the {{ variant }} boot cache from the registry
 {%- endfor %}
     - require:

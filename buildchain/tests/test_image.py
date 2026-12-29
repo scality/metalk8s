@@ -46,6 +46,12 @@ class TestBootCacheVariants:
             name.startswith("metalk8s-boot-cache-") for name in image.CACHEABLE_IMAGES
         )
 
+    def test_control_plane_nodes_cache_the_registry_operator(self) -> None:
+        # Its Deployment can land on any of them, before the registry serves.
+        assert (
+            "metalk8s-registry-operator" in image.BOOT_CACHE_VARIANTS["control-plane"]
+        )
+
     def test_every_variant_is_built(self) -> None:
         built = {img.name for img in image.TO_BUILD}
         for variant in image.BOOT_CACHE_VARIANTS:

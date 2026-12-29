@@ -34,9 +34,19 @@ Deploy common container registry nginx configuration:
       regex="99-metalk8s-[0-9].*"
     ) %}
 
-{#- MetalK8s images are served by the registry operator: only Solutions
-    still get a registry configuration here. #}
-{%- for inc in existing_includes %}
+{#- The registry operator serves the images of the other ISOs. A legacy ISO
+    (134.0 and older) keeps the registry configuration its own saltenv wrote,
+    for the Pods of a cluster upgraded from it, until the ISO is removed.
+    NOTE: The `iso-manager.sh` of 134.0 applies this with its own modules,
+    which set no `oci`: keep every configured archive then. #}
+{%- set legacy_includes = [] %}
+{%- for env, archive in archives.items() if not archive.get('oci') %}
+  {%- do legacy_includes.append(
+        salt.file.join(repo.config.directory, '99-' ~ env ~ '-registry.inc')
+      ) %}
+{%- endfor %}
+
+{%- for inc in existing_includes if inc not in legacy_includes %}
 
 Remove MetalK8s registry configuration '{{ inc }}':
     file.absent:
@@ -44,6 +54,10 @@ Remove MetalK8s registry configuration '{{ inc }}':
 
 {% endfor %}
 
+{%- if not legacy_includes %}
+
 Remove MetalK8s registry variables:
   file.absent:
     - name: {{ salt.file.join(repo.config.directory, repo.config.registry) }}
+
+{%- endif %}

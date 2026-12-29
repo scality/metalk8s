@@ -18,6 +18,24 @@ MINIONS_PING_TIMEOUT = 10
 MINIONS_PING_ATTEMPTS = 6
 MINIONS_PING_INTERVAL = 10
 
+# Where `metalk8s.archives.mounted` copies an ISO the cluster registry serves,
+# keep in sync with `ARCHIVES_DIR` in `_modules/metalk8s.py`.
+ARCHIVES_DIR = "/srv/scality/metalk8s/archives"
+# Where the nodes store their boot caches, and download them to, keep in sync with
+# `image_cache.directory` in `defaults.yaml` and `metalk8s.image-cache.fetched`.
+IMAGE_CACHE_DIR = "/var/lib/image-cache"
+BOOT_CACHE_DOWNLOAD_DIR = "/var/lib/metalk8s/boot-cache"
+# The role that calls for each boot cache variant, None for every node, keep in
+# sync with `metalk8s/image-cache/variants.jinja`.
+BOOT_CACHE_ROLES = {
+    "worker": None,
+    "control-plane": "master",
+    "etcd": "etcd",
+    "registry": "registry",
+    "bootstrap": "bootstrap",
+}
+MIB = 1024 * 1024
+
 # The image cache agent labels each node with the status of every ImageCache
 # that selects it, under this prefix followed by the resource name.
 IMAGE_CACHE_LABEL_PREFIX = "image-cache.scality.com/"
@@ -377,6 +395,142 @@ def _parse_feature_gate_value(value):
     return None
 
 
+def _execute(minion, fun, *args, **kwargs):
+    return __salt__["salt.execute"](minion, fun, arg=args, kwarg=kwargs).get(minion)
+
+
+def _missing_boot_caches(minion, roles, version):
+    """List the boot cache variants a node needs and does not hold yet"""
+    return [
+        variant
+        for variant, role in BOOT_CACHE_ROLES.items()
+        # The bootstrap node gets every variant, see `image-cache/provisioned.sls`:
+        # a cluster of the source version may lack the registry role.
+        if (role is None or role in roles or "bootstrap" in roles)
+        and not _execute(
+            minion,
+            "file.file_exists",
+            # `imagecachectl` writes this file last, once the cache is complete.
+            f"{IMAGE_CACHE_DIR}/{variant}-{version.replace('.', '-')}"
+            "/.image-cache-agent.json",
+        )
+    ]
+
+
+def _filesystem_errors(minion, needs):
+    """Compare what lands in each directory with the room its filesystem has"""
+    needs = {directory: size for directory, size in needs.items() if size}
+    if not needs:
+        return []
+
+    usage = _execute(minion, "disk.usage")
+    if not isinstance(usage, dict):
+        return [f"Unable to read the disk usage of {minion}: {usage}"]
+
+    filesystems = {}
+    for directory in needs:
+        # The deepest mount point above the directory, which may not exist yet.
+        mountpoint = max(
+            (
+                mount
+                for mount in usage
+                if f"{directory}/".startswith(mount.rstrip("/") + "/")
+            ),
+            key=len,
+        )
+        filesystems.setdefault(mountpoint, []).append(directory)
+
+    errors = []
+    for mountpoint, directories in sorted(filesystems.items()):
+        needed = sum(needs[directory] for directory in directories)
+        available = int(usage[mountpoint]["available"]) * 1024
+        if available < needed:
+            details = ", ".join(
+                f"{needs[directory] // MIB} MiB in {directory}"
+                for directory in directories
+            )
+            errors.append(
+                f"Not enough space on {minion} in {mountpoint}: "
+                f"{available // MIB} MiB available, {needed // MIB} MiB needed "
+                f"({details})"
+            )
+    return errors
+
+
+def _disk_space_errors(dest_version, saltenv, nodes_info):
+    """List the nodes without room for what the upgrade stores on them first.
+
+    The bootstrap node gets a copy of the ISO, see `metalk8s.archives.mounted`, and
+    every node the boot caches its roles call for, see `metalk8s.image-cache`. The
+    size of these comes from the ISO. This runs before the execution modules of the
+    destination are synced: only those of the source version, which list archives
+    the same way, are called.
+    """
+    bootstrap = next(
+        (
+            minion
+            for minion, info in sorted(nodes_info.items())
+            if "bootstrap" in info.get("roles", [])
+        ),
+        None,
+    )
+    if bootstrap is None:
+        return []
+
+    # `iso-manager.sh` adds the destination archive to the bootstrap configuration
+    # but leaves the pillar the minion holds, which `get_archives` reads, as it was.
+    _execute(bootstrap, "saltutil.refresh_pillar", wait=True)
+    archives = _execute(bootstrap, "metalk8s.get_archives")
+    if not isinstance(archives, dict):
+        return [
+            f"Unable to list the archives on {bootstrap}, to check the disk space the "
+            f"upgrade needs: {archives}"
+        ]
+    if saltenv not in archives:
+        return [f"No archive of {saltenv} on {bootstrap}, add it before upgrading"]
+    archive = archives[saltenv]
+
+    def source(variant):
+        return (
+            f"{archive['path']}/images/metalk8s-boot-cache-{variant}-{dest_version}.tar"
+        )
+
+    to_copy = archive["iso"]
+    if to_copy and _execute(
+        bootstrap, "file.file_exists", f"{ARCHIVES_DIR}/{saltenv}.iso"
+    ):
+        to_copy = None
+
+    sizes = {}
+    for path in filter(None, [to_copy, *map(source, BOOT_CACHE_ROLES)]):
+        stats = _execute(bootstrap, "file.stats", path)
+        if not isinstance(stats, dict):
+            return [f"Unable to read the size of {path} on {bootstrap}: {stats}"]
+        sizes[path] = stats["size"]
+
+    errors = []
+    for minion, info in sorted(nodes_info.items()):
+        # A node never deployed gets its cache from the registry, once it is.
+        if minion != bootstrap and not info.get("version_applied"):
+            continue
+
+        caches = [
+            sizes[source(variant)]
+            for variant in _missing_boot_caches(
+                minion, info.get("roles", []), dest_version
+            )
+        ]
+        needs = {IMAGE_CACHE_DIR: sum(caches)}
+        if minion == bootstrap:
+            needs = {ARCHIVES_DIR: sizes.get(to_copy, 0), **needs}
+        else:
+            # One tarball at a time, removed once it is imported.
+            needs[BOOT_CACHE_DOWNLOAD_DIR] = max(caches, default=0)
+        errors.extend(_filesystem_errors(minion, needs))
+
+    return errors
+
+
 def _apiserver_feature_gates_errors(feature_gates):
     """List the feature gates kube-apiserver would refuse after the upgrade"""
     errors = []
@@ -486,6 +640,10 @@ def upgrade(dest_version, saltenv, raises=True):
     minions_ready = minions(minion_list=metalk8s_pillar["nodes"].keys(), raises=False)
     if minions_ready is not True:
         errors.extend(minions_ready["errors"])
+    else:
+        errors.extend(
+            _disk_space_errors(dest_version, saltenv, metalk8s_pillar["nodes"])
+        )
 
     return _handle_errors(errors, raises)
 

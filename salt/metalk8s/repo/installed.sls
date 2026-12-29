@@ -7,9 +7,10 @@
 {%- set archives = salt.metalk8s.get_archives() %}
 {#- The registry node agent mounts the ISOs again after a reboot, once this
     Pod runs already: watch the directory holding them, so their mounts
-    propagate into the container. #}
+    propagate into the container. Sorted, as `unique` returns a set: a manifest
+    in another order would restart this Pod. #}
 {%- set iso_roots = archives.values() | selectattr("iso") | map(attribute="path")
-                    | map("regex_replace", "/[^/]+$", "") | unique | list %}
+                    | map("regex_replace", "/[^/]+$", "") | unique | sort %}
 {%- set solutions = pillar.metalk8s.get('solutions', {}).get('available', {}) %}
 
 {%- set image_name = 'nginx' %}
@@ -54,6 +55,17 @@ Install repositories manifest:
                           info.id ~ '-registry-config.inc') }}
       {%- endfor %}
     {%- endfor %}
+    {#- Written by the saltenv of a legacy ISO, see `.configured`: they may
+        not exist yet. #}
+    {%- set legacy_envs = archives | dictsort | rejectattr('1.oci')
+                          | map(attribute='0') | list %}
+    {%- if legacy_envs %}
+    - config_files_opt:
+      - {{ salt.file.join(repo.config.directory, repo.config.registry) }}
+      {%- for env in legacy_envs %}
+      - {{ salt.file.join(repo.config.directory, '99-' ~ env ~ '-registry.inc') }}
+      {%- endfor %}
+    {%- endif %}
     - context:
         container_port: {{ repo.port }}
         image: {{ image_fullname }}

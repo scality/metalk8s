@@ -365,6 +365,9 @@ BOOT_CACHE_VARIANTS: Dict[str, List[str]] = {
         "cert-manager-controller",
         "cert-manager-webhook",
         "cert-manager-cainjector",
+        # Deploys the registry servers. Not only on the registry nodes: its
+        # Deployment can land on any control plane node.
+        "metalk8s-registry-operator",
     ],
     # Apart from the control plane: a node can hold the etcd role alone.
     "etcd": [

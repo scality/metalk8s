@@ -28,12 +28,14 @@ from tests.unit.formulas.fixtures.rendered import (
 IMAGE_CACHE_INSTALLED = Path("metalk8s/image-cache/installed.sls")
 IMAGE_CACHE_PROVISIONED = Path("metalk8s/image-cache/provisioned.sls")
 IMAGE_CACHE_PULLED = Path("metalk8s/image-cache/pulled.sls")
+IMAGE_CACHE_FETCHED = Path("metalk8s/image-cache/fetched.sls")
 IMAGE_CACHE_RESOURCES = Path("metalk8s/addons/image-cache-agent/deployed/resources.sls")
 BOOTSTRAP_LOCAL = Path("metalk8s/roles/bootstrap/local.sls")
 EARLY_STAGE_BOOTSTRAP = Path("metalk8s/roles/internal/early-stage-bootstrap.sls")
 NODE_ROLE = Path("metalk8s/roles/node/init.sls")
 DEPLOY_NODE = Path("metalk8s/orchestrate/deploy_node.sls")
 UPGRADE_PRE = Path("metalk8s/orchestrate/upgrade/pre.sls")
+BOOTSTRAP_PRE_UPGRADE = Path("metalk8s/orchestrate/bootstrap/pre-upgrade.sls")
 UPGRADE_POST = Path("metalk8s/orchestrate/upgrade/post.sls")
 IMAGE_CACHE_POST_UPGRADE = Path("metalk8s/addons/image-cache-agent/post-upgrade.sls")
 FLAT_ARCHIVES_ABSENT = Path("metalk8s/image-cache/flat-archives-absent.sls")
@@ -631,6 +633,58 @@ def test_the_registry_role_lands_before_the_image_caches(
     ), "no rendering case labels the registry role, the order went unchecked"
 
 
+BOOTSTRAP_FILL_STATE = "Fill the image cache of the bootstrap node from the ISO"
+BOOTSTRAP_IMPORT_STATE = "Import the image cache of the bootstrap node"
+
+
+@pytest.mark.formulas
+@pytest.mark.parametrize("template_path", [BOOTSTRAP_PRE_UPGRADE], indirect=True)
+def test_the_upgrade_fills_the_bootstrap_cache_first(
+    rendered_states: RenderedStates,
+) -> None:
+    """Check the bootstrap node gets its boot caches before anything restarts.
+
+    The repositories Pod and the Salt master restart on images of the target
+    version, which no registry serves yet: they come from the ISO, as on a
+    fresh install.
+    """
+    for case_id, states in rendered_states:
+        args = _state_args(states, BOOTSTRAP_FILL_STATE)
+        assert args["sls"] == [PROVISIONED_SLS], case_id
+        assert args["tgt"] == "bootstrap", case_id
+        assert "Refresh CA minion" in required_states(states, BOOTSTRAP_FILL_STATE)
+        assert args.get("timeout"), f"a fill with the default timeout ({case_id})"
+
+        # On every run: a resumed upgrade may find the cache filled by a run
+        # that stopped before importing it into containerd.
+        args = _state_args(states, BOOTSTRAP_IMPORT_STATE)
+        assert args["name"] == "service.restart", case_id
+        assert args["arg"] == ["containerd-image-preload.service"], case_id
+        assert args["tgt"] == "bootstrap", case_id
+        assert BOOTSTRAP_FILL_STATE in required_states(states, BOOTSTRAP_IMPORT_STATE)
+        assert BOOTSTRAP_IMPORT_STATE in required_states(
+            states, "Prepare for Salt Master upgrade"
+        ), case_id
+
+
+@pytest.mark.formulas
+@pytest.mark.parametrize("template_path", [IMAGE_CACHE_PROVISIONED], indirect=True)
+def test_provisioning_renders_without_the_nodes(
+    environment: jinja2.Environment,
+    render_contexts: Iterable[Context],
+    template_path: Path,
+) -> None:
+    """Check the bootstrap can render it before the cluster exists.
+
+    `bootstrap.sh` and `restore.sh` apply it in local mode, where the pillar
+    comes from the bootstrap configuration alone and lists no node.
+    """
+    template = environment.get_template(str(template_path))
+    for context in render_contexts:
+        del context.data["pillar"]["metalk8s"]["nodes"]
+        assert template.render(**context.data), context.id
+
+
 def _expected_cache_names(metalk8s_versions: Any) -> Set[str]:
     """Return the names of the ImageCache resources of the current version."""
     return {
@@ -746,6 +800,7 @@ def _declared_ids(
         # Each way to fill the cache includes `installed.sls`.
         (IMAGE_CACHE_INSTALLED, IMAGE_CACHE_PROVISIONED),
         (IMAGE_CACHE_INSTALLED, IMAGE_CACHE_PULLED),
+        (IMAGE_CACHE_INSTALLED, IMAGE_CACHE_FETCHED),
     ],
 )
 def test_no_two_sls_applied_together_share_a_state_id(

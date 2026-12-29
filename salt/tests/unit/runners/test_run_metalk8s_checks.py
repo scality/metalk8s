@@ -77,7 +77,7 @@ class Metalk8sChecksTestCase(TestCase, mixins.LoaderModuleMockMixin):
                     result,
                     metalk8s_checks.image_caches_synced,
                     node_list=list(nodes),
-                    **kwargs
+                    **kwargs,
                 )
             else:
                 self.assertEqual(
@@ -96,7 +96,7 @@ class Metalk8sChecksTestCase(TestCase, mixins.LoaderModuleMockMixin):
         ping_ret=None,
         ping_rets=None,
         expected_targets=None,
-        **kwargs
+        **kwargs,
     ):
         """
         Tests the return of `minions` function
@@ -132,7 +132,8 @@ class Metalk8sChecksTestCase(TestCase, mixins.LoaderModuleMockMixin):
         expect_raise=False,
         nodes_ret=True,
         minions_ret=True,
-        **kwargs
+        minions=None,
+        **kwargs,
     ):
         """
         Tests the return of `upgrade` function
@@ -147,7 +148,39 @@ class Metalk8sChecksTestCase(TestCase, mixins.LoaderModuleMockMixin):
                 return pillar.get("metalk8s")
             return None
 
-        salt_dict = {"salt.cmd": MagicMock(side_effect=cmd_mock)}
+        refreshed = set()
+
+        def execute_mock(tgt, fun, arg=(), kwarg=None, **_kwargs):
+            # A minion of the source version, reduced to its archives, the
+            # size of its files and its disks. It lists its archives from its
+            # pillar, which predates the ones just added until it is refreshed.
+            minion = (minions or {}).get(tgt, {})
+            files = minion.get("files", {})
+            if fun == "saltutil.refresh_pillar":
+                # Without `wait`, it returns before the pillar is refreshed.
+                if (kwarg or {}).get("wait"):
+                    refreshed.add(tgt)
+                ret = True
+            elif fun == "metalk8s.get_archives":
+                ret = minion.get("archives") if tgt in refreshed else {}
+            elif fun == "disk.usage":
+                ret = minion.get("disks")
+            elif fun == "file.file_exists":
+                ret = arg[0] in files
+            elif fun == "file.stats":
+                ret = (
+                    {"size": files[arg[0]]}
+                    if arg[0] in files
+                    else "ERROR: No such file"
+                )
+            else:
+                raise AssertionError(f"Unexpected call to {fun} on {tgt}")
+            return {tgt: ret}
+
+        salt_dict = {
+            "salt.cmd": MagicMock(side_effect=cmd_mock),
+            "salt.execute": MagicMock(side_effect=execute_mock),
+        }
 
         module_mocks = {"nodes": nodes_mock, "minions": minions_mock}
 
@@ -172,7 +205,7 @@ class Metalk8sChecksTestCase(TestCase, mixins.LoaderModuleMockMixin):
         expect_raise=False,
         nodes_ret=True,
         minions_ret=True,
-        **kwargs
+        **kwargs,
     ):
         """
         Tests the return of `downgrade` function

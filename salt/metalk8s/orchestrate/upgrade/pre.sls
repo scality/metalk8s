@@ -42,9 +42,29 @@ Wait for the image cache of every node:
       - sls: metalk8s.addons.image-cache-agent.deployed
 {%- endif %}
 
+{%- set bootstrap_nodes = salt.metalk8s.minions_by_role('bootstrap') %}
+{%- set cp_nodes = salt.metalk8s.minions_by_role('master') %}
+
+{#- An interrupted upgrade leaves the node it stopped on drained, while the
+    states below wait for Pods: on a single control plane node those have
+    nowhere else to run, and the registry they pull from only runs on the
+    bootstrap node. The upgrade drains these nodes again, then uncordons them,
+    unless it skips them. #}
+{%- set needed_nodes = bootstrap_nodes | list %}
+{%- if cp_nodes | length == 1 and cp_nodes[0] not in needed_nodes %}
+  {%- do needed_nodes.append(cp_nodes[0]) %}
+{%- endif %}
+{%- for node in needed_nodes if node not in skipped_nodes %}
+
+Let Pods run on {{ node }} until it is upgraded:
+  metalk8s_cordon.node_uncordoned:
+    - name: {{ node }}
+    - order: first
+{%- endfor %}
+
 # Clusters bootstrapped before the registry role existed lack this label
 # remove this in development/137.0
-{%- for node in salt.metalk8s.minions_by_role('bootstrap') %}
+{%- for node in bootstrap_nodes %}
 Ensure node {{ node }} has the registry role:
   metalk8s_kubernetes.labels_exist:
     - name: {{ node }}
@@ -59,7 +79,75 @@ Ensure node {{ node }} has the registry role:
       - sls: metalk8s.addons.image-cache-agent.deployed.resources
 {%- endfor %}
 
-{%- set cp_nodes = salt.metalk8s.minions_by_role('master') %}
+{#- A cluster upgraded from 134.0 has no registry, and nothing serves the
+    images of this version but the ISO: every node fills its image cache
+    before any Pod of this version lands on it, then the registry comes up,
+    and the operators after it pull through it. The bootstrap node filled its
+    cache in `bootstrap.pre-upgrade`. A node never deployed pulls its cache
+    from the registry when it is, see `deploy_node`. Once the registry is
+    Ready, a resumed upgrade has none of this left to do. #}
+{%- set registry_ready = salt.metalk8s_kubernetes.is_object_ready(
+        kind='CustomResourceDefinition',
+        apiVersion='apiextensions.k8s.io/v1',
+        name='registries.metalk8s.scality.com',
+    ) and salt.metalk8s_kubernetes.is_object_ready(
+        kind='Registry',
+        apiVersion='metalk8s.scality.com/v1alpha1',
+        name='main',
+        namespace='metalk8s-registry',
+    ) %}
+
+{%- if not registry_ready %}
+  {%- set fetch_nodes = image_cache_nodes | reject('in', bootstrap_nodes) | list %}
+
+  {%- if fetch_nodes %}
+
+# These nodes still hold the modules of the version they run, without the state
+# that imports a boot cache. `salt.state` ignores `sync_mods`.
+Sync the modules of the nodes to fill:
+  salt.function:
+    - name: saltutil.sync_all
+    - tgt: {{ fetch_nodes | join(',') }}
+    - tgt_type: list
+    - kwarg:
+        saltenv: {{ saltenv }}
+
+Fill the image cache of the other nodes:
+  salt.state:
+    - tgt: {{ fetch_nodes | join(',') }}
+    - tgt_type: list
+    - saltenv: {{ saltenv }}
+    - sls:
+      - metalk8s.image-cache.fetched
+    {#- The fill does not return while it downloads, see `Run the highstate`
+        in `deploy_node` for why a short timeout aborts the upgrade #}
+    - timeout: 300
+    - require:
+      - salt: Sync the modules of the nodes to fill
+  {%- endif %}
+
+Deploy the cluster registry:
+  salt.runner:
+    - name: state.orchestrate
+    - mods:
+      - metalk8s.addons.metalk8s-registry-operator.deployed
+    - saltenv: {{ saltenv }}
+    - require:
+  {%- for node in bootstrap_nodes %}
+      # NOTE: The Registry selects its nodes by this role.
+      - metalk8s_kubernetes: Ensure node {{ node }} has the registry role
+  {%- endfor %}
+  {%- if fetch_nodes %}
+      - salt: Fill the image cache of the other nodes
+  {%- endif %}
+    - require_in:
+      # NOTE: The manifests too: Salt matches the states of that exact SLS,
+      # not those of the SLS it includes.
+      - sls: metalk8s.addons.metalk8s-operator.deployed.manifests
+      - sls: metalk8s.addons.metalk8s-operator.deployed
+      - sls: metalk8s.addons.image-cache-agent.deployed
+{%- endif %}
+
 {#- A node the upgrade skips is never deployed, so nothing would uncordon it
     after this drain. On a single-node cluster, that leaves the
     metalk8s-operator with nowhere to run, and the upgrade waits on it

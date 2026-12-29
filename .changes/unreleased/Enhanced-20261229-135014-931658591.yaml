@@ -1,0 +1,6 @@
+kind: Enhanced
+body: 'A MetalK8s 134.0 cluster can be upgraded offline to 136.0: the upgrade brings up the cluster registry before etcd, the API servers and the nodes, and every node then pulls the MetalK8s images from it.'
+time: 2026-12-29T13:50:14.931658591Z
+custom:
+    CommentId: "8187664919"
+    Pull: "5340"

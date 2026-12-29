@@ -281,7 +281,7 @@ metalk8s:
             extra_context:
               version: "136.0.0"
     mounted.sls:
-      _cases:
+      _cases: &archive_layouts
         "Single MetalK8s archive (default)": {}
         "With an additional directory archive":
           pillar_overrides:
@@ -304,6 +304,8 @@ metalk8s:
           pillar_overrides:
             metalk8s:
               archives: []
+    legacy-mounts-absent.sls:
+      _cases: *archive_layouts
     unmounted.sls:
       _cases:
         "Nothing to unmount (default)": {}
@@ -374,6 +376,43 @@ metalk8s:
     provisioned.sls:
       _cases:
         "Containerd (default)": {}
+        "Without any container engine":
+          pillar_overrides:
+            kubelet:
+              container_engine: ""
+
+    fetched.sls:
+      _cases:
+        "Containerd, a control-plane node (default)": {}
+        "Containerd, a worker node":
+          pillar_overrides:
+            metalk8s:
+              nodes:
+                bootstrap:
+                  roles:
+                    - node
+                  version: 2.7.1
+        "Containerd, an etcd node":
+          pillar_overrides:
+            metalk8s:
+              nodes:
+                bootstrap:
+                  roles:
+                    - etcd
+                  version: 2.7.1
+        "Containerd, a not Ready repositories endpoint first":
+          pillar_overrides:
+            metalk8s:
+              endpoints:
+                repositories:
+                  - ip: 10.0.0.1
+                    ports:
+                      http: 8080
+                    ready: false
+                  - ip: 10.0.0.2
+                    ports:
+                      http: 8080
+                    ready: true
         "Without any container engine":
           pillar_overrides:
             kubelet:
@@ -1381,6 +1420,48 @@ metalk8s:
                         version_applied: 2.7.1
                       master-1:
                         version_applied: 2.7.1
+              "Registry not Ready yet": &upgrade_pre_registry
+                pillar_overrides:
+                  metalk8s:
+                    nodes:
+                      bootstrap:
+                        version_applied: 2.7.1
+                      master-1:
+                        version_applied: 2.7.1
+                      master-2:
+                        version_applied: 2.7.1
+                k8s_overrides:
+                  add:
+                    - &registry_crd
+                      apiVersion: apiextensions.k8s.io/v1
+                      kind: CustomResourceDefinition
+                      metadata:
+                        name: registries.metalk8s.scality.com
+                      status:
+                        conditions:
+                          - type: Established
+                            status: "True"
+                    - &main_registry
+                      apiVersion: metalk8s.scality.com/v1alpha1
+                      kind: Registry
+                      metadata:
+                        name: main
+                        namespace: metalk8s-registry
+                      status:
+                        conditions:
+                          - type: Ready
+                            status: "False"
+              # A resumed upgrade, once the registry serves the images
+              "Registry Ready":
+                <<: *upgrade_pre_registry
+                k8s_overrides:
+                  add:
+                    - *registry_crd
+                    - <<: *main_registry
+                      status:
+                        conditions:
+                          - type: Ready
+                            status: "True"
 
       precheck.sls:
         _cases:
@@ -1455,6 +1536,20 @@ metalk8s:
                   archive: /srv/scality/metalk8s/archives/metalk8s-2.7.1.iso
                   path: /srv/scality/metalk8s/solutions/metalk8s/2.7.1
                   version: "2.7.1"
+                  oci: true
+              package_path: /packages
+          "With an additional legacy archive":
+            extra_context:
+              listening_address: "10.0.0.1"
+              listening_port: 8080
+              archives:
+                <<: *example_archives
+                metalk8s-2.6.0:
+                  iso: /archives/metalk8s-2.6.0.iso
+                  archive: null
+                  path: /srv/scality/metalk8s-2.6.0
+                  version: "2.6.0"
+                  oci: false
               package_path: /packages
 
       repositories-manifest.yaml.j2:
@@ -1475,6 +1570,22 @@ metalk8s:
               probe_host: "10.0.0.1"
               metalk8s_version: "2.7.1"
               config_digest: abcdefgh12345
+
+    configured.sls:
+      _cases:
+        "Single MetalK8s archive (default)": {}
+        # An older ISO keeps the registry configuration its saltenv wrote
+        "With an additional legacy archive": &repo_legacy_archive
+          pillar_overrides:
+            metalk8s:
+              archives:
+                - /srv/scality/releases/metalk8s-123.0.0.iso
+                - /legacy-archive.iso
+
+    installed.sls:
+      _cases:
+        "Single MetalK8s archive (default)": {}
+        "With an additional legacy archive": *repo_legacy_archive
 
     redhat.sls:
       _cases:
@@ -1505,6 +1616,11 @@ metalk8s:
 
   salt:
     master:
+      installed.sls:
+        _cases:
+          "Single MetalK8s archive (default)": {}
+          "With an additional legacy archive": *repo_legacy_archive
+
       certs:
         salt-api.sls:
           _cases:
