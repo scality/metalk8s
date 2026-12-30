@@ -1,6 +1,7 @@
 import json
 import os.path
 import re
+from uuid import uuid4
 
 import kubernetes as k8s
 from kubernetes.client.rest import ApiException
@@ -10,6 +11,10 @@ import yaml
 
 from tests import utils
 from tests import kube_utils
+
+SPARSE_FILE = "/var/lib/metalk8s/storage/sparse/{}"
+SPARSE_VOLUME_UNIT = "metalk8s-sparse-volume@{}"
+SPARSE_VOLUME_LOCK = "/var/lock/metalk8s-sparse-volume.lock"
 
 # Fixture {{{
 
@@ -39,6 +44,18 @@ def test_deploy_storage_class(host):
 
 @scenario("../features/volume.feature", "The storage operator is up")
 def test_deploy_operator(host):
+    pass
+
+
+@scenario("../features/volume.feature", "Sparse volume attach waits for the lock")
+def test_sparse_volume_attach_lock_contention(host):
+    pass
+
+
+@scenario(
+    "../features/volume.feature", "Sparse volume attach of an already attached file"
+)
+def test_sparse_volume_attach_already_attached(host):
     pass
 
 
@@ -237,8 +254,72 @@ def lvm_lv_was_used(host, name, vg_name):
         host.run_test(f"lvremove -y /dev/{vg_name}/{name}")
 
 
+@given("a test sparse file exists", target_fixture="sparse_volume_id")
+def sparse_file_exists(host):
+    volume_id = str(uuid4())
+    sparse_file = SPARSE_FILE.format(volume_id)
+    unit = SPARSE_VOLUME_UNIT.format(volume_id)
+
+    with host.sudo():
+        host.check_output(f"truncate --size 10M {sparse_file}")
+        host.check_output(f"mkfs.ext4 -F -U {volume_id} {sparse_file}")
+
+    yield volume_id
+
+    with host.sudo():
+        host.run(f"systemctl stop {unit}")
+        host.run(f"systemctl reset-failed {unit}")
+        for device in _get_loop_devices(host, sparse_file):
+            host.run(f"losetup --detach {device}")
+        host.check_output(f"rm -f {sparse_file}")
+
+
+@given("the test sparse file is attached to a loop device")
+def sparse_file_attached(host, sparse_volume_id):
+    sparse_file = SPARSE_FILE.format(sparse_volume_id)
+
+    with host.sudo():
+        host.check_output(f"losetup --find --partscan {sparse_file}")
+
+
+@given(parsers.parse("the sparse volume lock is held for {seconds:d} seconds"))
+def sparse_volume_lock_held(host, sparse_volume_id, seconds):
+    holder = f"test-sparse-volume-lock-{sparse_volume_id}"
+
+    with host.sudo():
+        host.check_output(
+            f"systemd-run --unit={holder} "
+            f"flock --exclusive {SPARSE_VOLUME_LOCK} sleep {seconds}"
+        )
+
+    def _check_lock_is_taken():
+        with host.sudo():
+            result = host.run(f"flock --nonblock {SPARSE_VOLUME_LOCK} true")
+        assert result.rc == 1, f"{SPARSE_VOLUME_LOCK} is not locked"
+
+    utils.retry(
+        _check_lock_is_taken,
+        times=10,
+        wait=1,
+        name=f"waiting for {SPARSE_VOLUME_LOCK} to be locked",
+    )
+
+    yield
+
+    with host.sudo():
+        host.run(f"systemctl stop {holder}")
+
+
 # }}}
 # When {{{
+
+
+@when("I start the test sparse volume unit")
+def start_sparse_volume_unit(host, sparse_volume_id):
+    with host.sudo():
+        host.check_output(
+            f"systemctl start {SPARSE_VOLUME_UNIT.format(sparse_volume_id)}"
+        )
 
 
 @when("I create the following Volume:")
@@ -505,8 +586,29 @@ def check_device_exists(context, host, name):
     host.run_test("test -f {}".format(name))
 
 
+@then("the test sparse volume unit is active")
+def check_sparse_volume_unit_active(host, sparse_volume_id):
+    with host.sudo():
+        host.check_output(
+            f"systemctl is-active {SPARSE_VOLUME_UNIT.format(sparse_volume_id)}"
+        )
+
+
+@then("the test sparse file has exactly one loop device")
+def check_single_loop_device(host, sparse_volume_id):
+    with host.sudo():
+        devices = _get_loop_devices(host, SPARSE_FILE.format(sparse_volume_id))
+
+    assert len(devices) == 1, f"Expected exactly one loop device, got {devices}"
+
+
 # }}}
 # Helpers {{{
+def _get_loop_devices(host, path):
+    output = host.check_output(f"losetup --associated {path}")
+    return [line.split(":")[0] for line in output.splitlines()]
+
+
 def _quantity_to_bytes(quantity):
     """Return a quantity with a unit converted into a number of bytes.
 

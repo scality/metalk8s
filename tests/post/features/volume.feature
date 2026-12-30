@@ -9,6 +9,18 @@ Feature: Volume management
         Given the Kubernetes API is available
         Then we have 1 running pod labeled 'app.kubernetes.io/name=storage-operator' in namespace 'kube-system'
 
+    Scenario: Sparse volume attach waits for the lock
+        Given a test sparse file exists
+        And the sparse volume lock is held for 20 seconds
+        When I start the test sparse volume unit
+        Then the test sparse volume unit is active
+
+    Scenario: Sparse volume attach of an already attached file
+        Given a test sparse file exists
+        And the test sparse file is attached to a loop device
+        When I start the test sparse volume unit
+        Then the test sparse file has exactly one loop device
+
     Scenario: Test volume creation (sparseLoopDevice)
         Given the Kubernetes API is available
         When I create the following Volume:
