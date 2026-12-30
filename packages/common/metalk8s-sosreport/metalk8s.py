@@ -130,10 +130,13 @@ class MetalK8s(Plugin, RedHatPlugin):
         services = [
             "kubelet",
             "salt-minion",
+            "metalk8s-sparse-volume@*",
         ]
 
         for service in services:
             self.add_journal(units=service)
+
+        self.add_service_status("metalk8s-sparse-volume@*")
 
         # Add DNS troubleshooting outputs
         # We're using bash -c to ensure that the command is run in a
