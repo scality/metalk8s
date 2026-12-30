@@ -1,0 +1,6 @@
+kind: Enhanced
+body: The MetalK8s UI now uses TanStack Query v5, through the client provided by shell-ui
+time: 2026-12-30T11:33:42.883614676Z
+custom:
+    CommentId: "8219505383"
+    Pull: "5319"
