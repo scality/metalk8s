@@ -1,0 +1,6 @@
+kind: Enhanced
+body: shell-ui configuration providers (deployed apps, shell configuration, app configurations) now use TanStack Query v5
+time: 2026-12-30T11:33:40.155119316Z
+custom:
+    CommentId: "8219506480"
+    Pull: "5321"
