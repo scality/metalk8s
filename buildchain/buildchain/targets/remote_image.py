@@ -20,6 +20,8 @@ import tempfile
 from pathlib import Path
 from typing import Any, Optional, List, Sequence
 
+from doit.tools import config_changed  # type: ignore
+
 from buildchain import constants
 from buildchain import docker_command
 from buildchain import oci
@@ -111,7 +113,12 @@ class RemoteImage(image.ContainerImage):
             {
                 "title": lambda _: self.show("PULL IMG"),
                 "doc": f"Download {self.name} container image.",
-                "uptodate": [True],
+                # The path of an OCI layout does not tell which image it holds.
+                "uptodate": [
+                    config_changed(
+                        {"image": self.remote_fullname, "digest": self.digest}
+                    )
+                ],
                 "actions": list(
                     itertools.chain(*[fmt.save(self) for fmt in self._save_as])
                 ),

@@ -10,6 +10,8 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
+from doit_helpers import up_to_date_after
+
 from buildchain import docker_command
 from buildchain.targets import remote_image
 from buildchain.targets.remote_image import (
@@ -145,6 +147,24 @@ class TestPin:
             f"registry.invalid/project/some-image@{DIGEST}",
             "1.0.0",
         ]
+
+
+class TestUpToDate:
+    """The path of a layout has no version: its presence is not enough."""
+
+    def test_the_same_pin_is_not_pulled_again(self) -> None:
+        assert up_to_date_after(make_image(), make_image())
+
+    @pytest.mark.parametrize(
+        "bump",
+        [
+            {"version": "1.0.1"},
+            {"digest": "sha256:" + "1" * 64},
+            {"repository": "registry.invalid/other"},
+        ],
+    )
+    def test_another_pin_is_pulled(self, bump: Dict[str, str]) -> None:
+        assert not up_to_date_after(make_image(), make_image(**bump))
 
 
 class TestDigestOfTag:

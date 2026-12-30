@@ -5,6 +5,8 @@
 from pathlib import Path
 from typing import Any, List
 
+from doit_helpers import up_to_date_after
+
 from buildchain import oci
 from buildchain.targets.local_image import LocalImage
 
@@ -170,3 +172,14 @@ class TestOCILayout:
         image.clean_layout()
         assert not image.layout_dirname.exists()
         assert other.layout_dirname.is_dir()
+
+
+class TestUpToDate:
+    """The path of a layout has no version: its presence is not enough."""
+
+    def test_the_same_version_is_not_built_again(self) -> None:
+        assert up_to_date_after(make_image(), make_image())
+
+    def test_another_version_is_built(self) -> None:
+        # Even if Docker still holds that version from an earlier build.
+        assert not up_to_date_after(make_image(), make_image(version="1.0.1"))

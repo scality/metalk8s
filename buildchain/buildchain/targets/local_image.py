@@ -20,6 +20,8 @@ from pathlib import Path
 import tarfile
 from typing import Any, Dict, List, Optional, Union
 
+from doit.tools import config_changed  # type: ignore
+
 from buildchain import constants
 from buildchain import coreutils
 from buildchain import docker_command
@@ -179,7 +181,12 @@ class LocalImage(image.ContainerImage):
                 "title": lambda _: self.show("IMG BUILD"),
                 "doc": f"Build {self.name} container image.",
                 "actions": self._build_actions(),
-                "uptodate": [(docker_command.docker_image_exists, [self.tag], {})],
+                "uptodate": [
+                    (docker_command.docker_image_exists, [self.tag], {}),
+                    # Docker may still hold this version from an earlier build,
+                    # while the OCI layout holds another one.
+                    config_changed(self.version),
+                ],
             }
         )
         outputs: List[Path] = []
