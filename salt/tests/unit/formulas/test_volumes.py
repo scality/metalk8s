@@ -1,7 +1,7 @@
-"""Tests for the delivery of the sparse volume systemd unit.
+"""Tests for the delivery of the sparse volume `systemd` unit.
 
 The rendering tests only prove that a template can be rendered. Here we check that the
-highstate writes the unit template on every node, without ever preparing a volume, and
+`highstate` writes the unit template on every node, without ever preparing a volume, and
 that `systemd` is reloaded after the unit file changes.
 """
 
