@@ -1,0 +1,11 @@
+kind: Fix
+body: |-
+    Attaching many sparse loop device volumes at once on a node no longer fails
+    when an attach waits more than 10 seconds for its lock: the
+    `metalk8s-sparse-volume@` systemd unit now waits up to 300 seconds, and
+    reuses the loop device of a file that is already attached. The node role
+    installs this unit, and the sosreport collects its status and logs.
+time: 2026-12-30T11:02:30.575352789Z
+custom:
+    CommentId: cli
+    Pull: "5346"
