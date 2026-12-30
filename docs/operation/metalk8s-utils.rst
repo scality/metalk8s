@@ -21,7 +21,7 @@ command:
 .. parsed-literal::
 
     kubectl run shell \\
-        --image=metalk8s-registry-from-config.invalid/metalk8s-|version|/metalk8s-utils:|version| \\
+        --image=ghcr.io/scality/metalk8s/metalk8s-utils:|version| \\
         --restart=Never \\
         --attach \\
         --stdin \\
@@ -47,7 +47,7 @@ container running and attach to it (and detach from it) dynamically.
 .. parsed-literal::
 
     kubectl run shell \\
-        --image=metalk8s-registry-from-config.invalid/metalk8s-|version|/metalk8s-utils:|version| \\
+        --image=ghcr.io/scality/metalk8s/metalk8s-utils:|version| \\
         --restart=Never \\
         --command -- sleep infinity
 
