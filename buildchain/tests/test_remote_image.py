@@ -12,14 +12,9 @@ import pytest
 
 from doit_helpers import up_to_date_after
 
-from buildchain import docker_command
+from buildchain import oci
 from buildchain.targets import remote_image
-from buildchain.targets.remote_image import (
-    RemoteImage,
-    SaveAsLayers,
-    SaveAsOCILayout,
-    SaveAsTar,
-)
+from buildchain.targets.remote_image import RemoteImage
 
 DIGEST = "sha256:" + "0" * 64
 LIST = "application/vnd.docker.distribution.manifest.list.v2+json"
@@ -105,9 +100,7 @@ def fixture_upstream(monkeypatch: pytest.MonkeyPatch) -> Upstream:
 
 
 def write_layout(tmp_path: Path, upstream: Upstream) -> RemoteImage:
-    image = make_image(
-        digest=upstream.pinned, destination=tmp_path, save_as=[SaveAsOCILayout()]
-    )
+    image = make_image(digest=upstream.pinned, destination=tmp_path)
     for action in image.task["actions"]:
         if callable(action):
             action()
@@ -125,28 +118,6 @@ class TestPin:
     def test_an_image_without_a_digest_is_rejected(self, digest: Optional[str]) -> None:
         with pytest.raises(ValueError, match="pin the digest"):
             make_image(digest=digest)
-
-    def test_layers_are_copied_by_digest(self) -> None:
-        image = make_image(save_as=[SaveAsLayers()])
-        (copy,) = (a for a in image.task["actions"] if isinstance(a, list))
-        assert copy[-2:] == [
-            f"docker://registry.invalid/project/some-image@{DIGEST}",
-            f"dir:{image.dirname}",
-        ]
-
-    def test_tarballs_are_pulled_by_digest(self) -> None:
-        image = make_image(save_as=[SaveAsTar()])
-        actions = {a[0]: a[1] for a in image.task["actions"] if isinstance(a, tuple)}
-        assert actions[docker_command.docker_pull] == [
-            "registry.invalid/project",
-            "some-image",
-            DIGEST,
-        ]
-        assert actions[docker_command.docker_tag] == [
-            "registry.invalid/project/some-image",
-            f"registry.invalid/project/some-image@{DIGEST}",
-            "1.0.0",
-        ]
 
 
 class TestUpToDate:
@@ -188,10 +159,9 @@ class TestDigestOfTag:
 
 
 class TestOCILayout:
-    def test_saved_by_default_next_to_the_layers(self) -> None:
+    def test_is_the_only_target(self) -> None:
         image = make_image()
-        assert image.dirname / "manifest.json" in image.task["targets"]
-        assert image.layout_dirname / "index.json" in image.task["targets"]
+        assert image.task["targets"] == [image.layout_dirname / "index.json"]
 
     def test_named_after_the_remote_name(self) -> None:
         image = make_image(remote_name="upstream-name")
@@ -200,7 +170,7 @@ class TestOCILayout:
         )
 
     def test_prepared_before_it_is_written(self) -> None:
-        image = make_image(save_as=[SaveAsOCILayout()])
+        image = make_image()
         assert image.task["actions"] == [
             image.prepare_layout,
             (remote_image.write_oci_layout, [image], {}),
@@ -302,7 +272,20 @@ class TestOCILayout:
     def test_clean_removes_the_layout(self, tmp_path: Path) -> None:
         image = make_image(destination=tmp_path)
         (image.layout_dirname / "blobs").mkdir(parents=True)
-        image.dirname.mkdir(parents=True)
         for clean in image.task["clean"]:
             clean()
         assert list(tmp_path.iterdir()) == []
+
+
+class TestArchive:
+    REFERENCE = "registry.invalid/project/some-image:1.0.0"
+
+    def test_written_from_the_layout_under_the_reference(self) -> None:
+        image = make_image(archive_reference=self.REFERENCE)
+        archive = Path("/destination/some-image-1.0.0.tar")
+        assert archive in image.task["targets"]
+        assert image.task["actions"][-1] == (
+            oci.write_docker_archive,
+            [image.layout_dirname, self.REFERENCE, archive],
+            {},
+        )

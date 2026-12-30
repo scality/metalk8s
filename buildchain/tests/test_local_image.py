@@ -1,13 +1,14 @@
 # coding: utf-8
 
-"""Unit tests for the archive output of `LocalImage`."""
+"""Unit tests for `LocalImage`."""
 
 from pathlib import Path
 from typing import Any, List
+from unittest.mock import ANY
 
 from doit_helpers import up_to_date_after
 
-from buildchain import oci
+from buildchain import docker_command, oci
 from buildchain.targets.local_image import LocalImage
 
 
@@ -18,7 +19,6 @@ def make_image(**kwargs: Any) -> LocalImage:
         "version": "1.0.0",
         "dockerfile": Path("/context/Dockerfile"),
         "destination": Path("/destination"),
-        "save_on_disk": True,
     }
     defaults.update(kwargs)
     return LocalImage(**defaults)
@@ -36,31 +36,22 @@ REFERENCE = "registry.invalid/prefix/some-image:1.0.0"
 
 
 class TestNoArchiveReference:
-    """Without an `archive_reference`, the behavior stays what it always was."""
-
-    def test_not_saved_as_tar(self) -> None:
-        assert not make_image().save_as_tar
-
-    def test_no_archive_target(self) -> None:
-        image = make_image()
-        assert image.tar_filepath not in image.task["targets"]
-
-    def test_no_archive_action(self) -> None:
-        actions = make_image(repository=REPOSITORY).task["actions"]
+    def test_no_archive(self) -> None:
+        image = make_image(repository=REPOSITORY)
+        assert image.task["targets"] == [image.layout_dirname / "index.json"]
         assert oci.write_docker_archive not in [
-            action[0] for action in actions if isinstance(action, tuple)
+            action[0] for action in image.task["actions"] if isinstance(action, tuple)
         ]
 
 
 class TestArchiveReference:
     def test_archive_is_a_target(self) -> None:
         image = make_image(archive_reference=REFERENCE, repository=REPOSITORY)
-        assert image.tar_filepath in image.task["targets"]
-        assert image.tar_filepath == Path("/destination/some-image-1.0.0.tar")
-
-    def test_layers_still_saved(self) -> None:
-        image = make_image(archive_reference=REFERENCE, repository=REPOSITORY)
-        assert image.dirname / "manifest.json" in image.task["targets"]
+        assert image.task["targets"] == [
+            image.layout_dirname / "index.json",
+            image.archive_filepath,
+        ]
+        assert image.archive_filepath == Path("/destination/some-image-1.0.0.tar")
 
     def test_archive_carries_the_reference(self) -> None:
         # The archive is imported as-is, so the name it carries is the whole
@@ -68,7 +59,7 @@ class TestArchiveReference:
         image = make_image(archive_reference=REFERENCE, repository=REPOSITORY)
         assert image.task["actions"][-1] == (
             oci.write_docker_archive,
-            [image.layout_dirname, REFERENCE, image.tar_filepath],
+            [image.layout_dirname, REFERENCE, image.archive_filepath],
             {},
         )
         assert image.tag != REFERENCE
@@ -77,10 +68,10 @@ class TestArchiveReference:
         image = make_image(
             archive_reference=REFERENCE, repository=REPOSITORY, destination=tmp_path
         )
-        image.tar_filepath.touch()
+        image.archive_filepath.touch()
         for clean in image.task["clean"]:
             clean()
-        assert not image.tar_filepath.exists()
+        assert not image.archive_filepath.exists()
 
 
 def oci_copy(image: LocalImage) -> str:
@@ -94,17 +85,12 @@ def oci_copy(image: LocalImage) -> str:
 
 
 class TestNoRepository:
-    """Without a `repository`, there is no name to give the OCI layout."""
+    """Without a `repository`, the image stays in Docker: a builder."""
 
-    def test_not_saved_as_oci_layout(self) -> None:
-        image = make_image()
-        assert not image.save_as_oci_layout
-        assert " oci:" not in flatten_actions(image.task["actions"])
-
-    def test_not_saved_when_not_on_disk(self) -> None:
-        image = make_image(repository=REPOSITORY, save_on_disk=False)
-        assert not image.save_as_oci_layout
-        assert " oci:" not in flatten_actions(image.task["actions"])
+    def test_nothing_is_saved(self) -> None:
+        task = make_image().task
+        assert not task["targets"]
+        assert task["actions"] == [(docker_command.docker_build, [ANY], {})]
 
 
 class TestOCILayout:
@@ -114,10 +100,6 @@ class TestOCILayout:
             "/destination/registry.invalid/project/some-image"
         )
         assert image.layout_dirname / "index.json" in image.task["targets"]
-
-    def test_layers_still_saved(self) -> None:
-        image = make_image(repository=REPOSITORY)
-        assert image.dirname / "manifest.json" in image.task["targets"]
 
     def test_copied_from_the_daemon_under_its_version(self) -> None:
         image = make_image(repository=REPOSITORY)

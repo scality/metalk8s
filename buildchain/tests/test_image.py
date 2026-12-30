@@ -174,14 +174,6 @@ class TestBootCacheImage:
         )
 
     @variants
-    def test_ships_both_layers_and_archive(self, variant: str) -> None:
-        # Same double output as `pause` and `nginx`: layers for the registry,
-        # an archive for nodes that have no registry yet.
-        img = self.image_of(variant)
-        assert img.save_on_disk
-        assert img.save_as_tar
-
-    @variants
     def test_archive_carries_the_node_name(self, variant: str) -> None:
         img = self.image_of(variant)
         assert img.archive_reference == image._node_image_fullname(
@@ -189,13 +181,36 @@ class TestBootCacheImage:
         )
 
 
+class TestArchives:
+    """The images nodes import before the cluster registry runs."""
+
+    def test_only_these_images_have_one(self) -> None:
+        archives = {
+            img.archive_filepath.name: img.archive_reference
+            for img in TestOCILayouts.saved_images()
+            if img.archive_reference
+        }
+        pause = versions.CONTAINER_IMAGES_MAP["pause"].version
+        nginx = versions.CONTAINER_IMAGES_MAP["nginx"].version
+        assert archives == {
+            f"pause-{pause}.tar": f"registry.k8s.io/pause:{pause}",
+            f"nginx-{nginx}.tar": f"docker.io/library/nginx:{nginx}",
+            **{
+                f"metalk8s-boot-cache-{variant}-{versions.VERSION}.tar": (
+                    f"{constants.METALK8S_REPOSITORY}/metalk8s-boot-cache-{variant}"
+                    f":{versions.VERSION}"
+                )
+                for variant in VARIANTS
+            },
+        }
+
+
 class TestOCILayouts:
-    """Every image on the ISO also gets an OCI layout, under its full name."""
+    """The ISO holds every image as an OCI layout, under its full name."""
 
     @staticmethod
     def saved_images() -> List[Any]:
-        built = [img for img in image.TO_BUILD if img.save_on_disk]
-        return [*image.TO_PULL.values(), *built]
+        return [*image.TO_PULL.values(), *image.TO_BUILD]
 
     def test_every_saved_image_gets_one(self) -> None:
         for img in self.saved_images():
@@ -213,12 +228,6 @@ class TestOCILayouts:
         assert len(set(layouts)) == len(layouts)
         for layout in layouts:
             assert not any(layout in other.parents for other in layouts)
-
-    def test_layouts_stay_out_of_the_layers_tree(self) -> None:
-        # Cleaning an image removes `<root>/<name>`: it must hold no layout.
-        layer_dirs = {img.dest_dir / img.name for img in self.saved_images()}
-        for img in self.saved_images():
-            assert not layer_dirs.intersection(img.layout_dirname.parents)
 
 
 class TestSaltImageNames:

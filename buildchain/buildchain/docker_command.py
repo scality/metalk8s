@@ -256,47 +256,6 @@ class DockerRun:
 
 @task_error(
     {
-        docker.errors.BuildError: build_error_handler,
-        docker.errors.APIError: default_error_handler,
-    }
-)
-def docker_tag(repository: str, full_name: str, version: str) -> None:
-    """Tag an image using the Docker API.
-
-    Arguments:
-        repository: the repository to which the tag should be pushed
-        full_name:  the fully qualified image name
-        version:    the version to tag the image with
-    """
-    image_to_tag = DOCKER_CLIENT.images.get(full_name)
-    image_to_tag.tag(repository, tag=version)
-
-
-@task_error(
-    {
-        docker.errors.BuildError: build_error_handler,
-        docker.errors.APIError: default_error_handler,
-        ValueError: default_error_handler,
-    }
-)
-def docker_pull(repository: str, name: str, digest: str) -> None:
-    """Pull a Docker image by digest using Docker API.
-
-    Arguments:
-        repository: the repository to pull from
-        name:       the image name to pull from the repository
-        digest:     the digest of the image to pull
-    """
-    DOCKER_CLIENT.images.pull(
-        # For some reason, the repository must include the image name…
-        f"{repository}/{name}",
-        tag=digest,
-        platform="linux/amd64",
-    )
-
-
-@task_error(
-    {
         docker.errors.APIError: default_error_handler,
         OSError: default_error_handler,
     }
