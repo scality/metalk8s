@@ -5,10 +5,10 @@ AssertFileNotEmpty=/var/lib/metalk8s/storage/sparse/%i
 
 [Service]
 Type=oneshot
-ExecStart=/bin/flock --exclusive --wait 10 /var/lock/metalk8s-sparse-volume.lock \
-             /sbin/losetup --find --partscan "/var/lib/metalk8s/storage/sparse/%i"
+ExecStart=/bin/flock --exclusive --wait 300 /var/lock/metalk8s-sparse-volume.lock \
+             /sbin/losetup --find --partscan --nooverlap "/var/lib/metalk8s/storage/sparse/%i"
 ExecStop=/usr/local/libexec/metalk8s-sparse-volume-cleanup "%i"
-TimeoutStartSec=10
+TimeoutStartSec=330
 RemainAfterExit=yes
 
 [Install]
