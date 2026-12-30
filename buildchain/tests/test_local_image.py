@@ -5,6 +5,7 @@
 from pathlib import Path
 from typing import Any, List
 
+from buildchain import oci
 from buildchain.targets.local_image import LocalImage
 
 
@@ -28,6 +29,7 @@ def flatten_actions(actions: List[Any]) -> str:
     )
 
 
+REPOSITORY = "registry.invalid/project"
 REFERENCE = "registry.invalid/prefix/some-image:1.0.0"
 
 
@@ -42,48 +44,41 @@ class TestNoArchiveReference:
         assert image.tar_filepath not in image.task["targets"]
 
     def test_no_archive_action(self) -> None:
-        image = make_image()
-        assert "docker-archive:" not in flatten_actions(image.task["actions"])
+        actions = make_image(repository=REPOSITORY).task["actions"]
+        assert oci.write_docker_archive not in [
+            action[0] for action in actions if isinstance(action, tuple)
+        ]
 
 
 class TestArchiveReference:
     def test_archive_is_a_target(self) -> None:
-        image = make_image(archive_reference=REFERENCE)
+        image = make_image(archive_reference=REFERENCE, repository=REPOSITORY)
         assert image.tar_filepath in image.task["targets"]
         assert image.tar_filepath == Path("/destination/some-image-1.0.0.tar")
 
     def test_layers_still_saved(self) -> None:
-        image = make_image(archive_reference=REFERENCE)
+        image = make_image(archive_reference=REFERENCE, repository=REPOSITORY)
         assert image.dirname / "manifest.json" in image.task["targets"]
 
     def test_archive_carries_the_reference(self) -> None:
         # The archive is imported as-is, so the name it carries is the whole
         # point of saving one: it is not the local tag.
-        image = make_image(archive_reference=REFERENCE)
-        actions = flatten_actions(image.task["actions"])
-        assert f"docker-archive:{image.tar_filepath}:{REFERENCE}" in actions
+        image = make_image(archive_reference=REFERENCE, repository=REPOSITORY)
+        assert image.task["actions"][-1] == (
+            oci.write_docker_archive,
+            [image.layout_dirname, REFERENCE, image.tar_filepath],
+            {},
+        )
         assert image.tag != REFERENCE
 
     def test_clean_removes_the_archive(self, tmp_path: Path) -> None:
-        image = make_image(archive_reference=REFERENCE, destination=tmp_path)
+        image = make_image(
+            archive_reference=REFERENCE, repository=REPOSITORY, destination=tmp_path
+        )
         image.tar_filepath.touch()
         for clean in image.task["clean"]:
             clean()
         assert not image.tar_filepath.exists()
-
-    def test_prepare_makes_room_for_skopeo(self, tmp_path: Path) -> None:
-        # `docker-archive` refuses to write over an existing file, and the
-        # destination directory may not exist yet on a fresh build tree.
-        image = make_image(archive_reference=REFERENCE, destination=tmp_path / "images")
-        prepare = image.task["actions"][-2]
-        image.tar_filepath.parent.mkdir(parents=True)
-        image.tar_filepath.touch()
-        prepare()
-        assert image.tar_filepath.parent.is_dir()
-        assert not image.tar_filepath.exists()
-
-
-REPOSITORY = "registry.invalid/project"
 
 
 def oci_copy(image: LocalImage) -> str:

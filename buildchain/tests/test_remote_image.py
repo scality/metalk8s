@@ -266,7 +266,7 @@ class TestOCILayout:
         self, tmp_path: Path, upstream: Upstream
     ) -> None:
         upstream.blobs[upstream.pinned] += b" "
-        with pytest.raises(ValueError, match="expected a manifest of digest"):
+        with pytest.raises(ValueError, match="expected a blob of digest"):
             write_layout(tmp_path, upstream)
 
     def test_a_failing_skopeo_is_an_error(

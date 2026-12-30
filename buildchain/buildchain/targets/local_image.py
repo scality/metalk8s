@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Union
 from buildchain import constants
 from buildchain import coreutils
 from buildchain import docker_command
+from buildchain import oci
 from buildchain import types
 
 from . import base
@@ -78,11 +79,10 @@ class LocalImage(image.ContainerImage):
                                instance (defaults to the directory containing
                                the Dockerfile)
             build_args:        build arguments
-            archive_reference: if set, also save the image as an archive next
-                               to the layers (the layout `SaveAsTar` uses for
-                               remote images), under this exact reference:
-                               importing the archive makes the image available
-                               under that name, with no re-tagging
+            archive_reference: if set, also save the image as an archive,
+                               written from its OCI layout, under this exact
+                               reference: importing the archive makes the image
+                               available under that name, with no re-tagging
             repository:        if set, also save the image as an OCI layout
                                named after `<repository>/<name>`, when it is
                                saved on disk
@@ -217,7 +217,13 @@ class LocalImage(image.ContainerImage):
         if self.save_as_oci_layout:
             actions.extend(self._do_save_as_oci_layout())
         if self.save_as_tar:
-            actions.extend(self._do_save_as_tar())
+            actions.append(
+                (
+                    oci.write_docker_archive,
+                    [self.layout_dirname, self.archive_reference, self.tar_filepath],
+                    {},
+                )
+            )
         return actions
 
     def clean_tar(self) -> None:
@@ -253,19 +259,6 @@ class LocalImage(image.ContainerImage):
             f"oci:{self.layout_dirname}:{self.version}",
         )
         return [self.prepare_layout, cmd]
-
-    def _do_save_as_tar(self) -> List[types.Action]:
-        """Return the actions used to save the image as an archive."""
-        cmd = self._copy_from_daemon(
-            constants.SKOPEO_COPY_DEFAULT_ARGS,
-            f"docker-archive:{self.tar_filepath}:{self.archive_reference}",
-        )
-        return [self._prepare_tar, cmd]
-
-    def _prepare_tar(self) -> None:
-        """Make room for the archive: `docker-archive` cannot overwrite."""
-        self.tar_filepath.parent.mkdir(parents=True, exist_ok=True)
-        self.clean_tar()
 
     @staticmethod
     def _expand_dep(dep: Path) -> List[Path]:

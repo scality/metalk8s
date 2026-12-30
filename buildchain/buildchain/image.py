@@ -37,6 +37,7 @@ from buildchain import builder
 from buildchain import config
 from buildchain import constants
 from buildchain import coreutils
+from buildchain import oci
 from buildchain import targets
 from buildchain import types
 from buildchain import utils
@@ -250,9 +251,9 @@ def _boot_cache_context(variant: str) -> Path:
 def _boot_cache_context_task(variant: str) -> types.TaskDict:
     """Fill the build context of a boot cache variant with its archives.
 
-    The archives are converted from the image layers already saved on the
-    ISO, so no image is downloaded or built twice, and they stay under the
-    build root: only the boot cache images themselves are shipped.
+    The archives are written from the OCI layouts already on the ISO, so no
+    image is downloaded or built twice, and they stay under the build root:
+    only the boot cache images themselves are shipped.
     """
     try:
         members = [CACHEABLE_IMAGES[name] for name in BOOT_CACHE_VARIANTS[variant]]
@@ -267,23 +268,20 @@ def _boot_cache_context_task(variant: str) -> types.TaskDict:
     def prepare() -> None:
         # Start from an empty directory: the whole of it ends up in the boot
         # cache image, so an archive left over from a previous version bump
-        # would be shipped (and `docker-archive` refuses to overwrite anyway).
+        # would be shipped.
         coreutils.rm_rf(images_dir)
         images_dir.mkdir(parents=True)
 
     actions: List[types.Action] = [prepare]
     for image, archive in zip(members, archives, strict=True):
-        cmd = list(constants.SKOPEO_COPY_DEFAULT_ARGS)
-        cmd.append(f"dir:{image.dirname}")
-        cmd.append(
-            f"docker-archive:{archive}:"
-            f"{_node_image_fullname(image.name, image.version)}"
+        reference = _node_image_fullname(image.name, image.version)
+        actions.append(
+            (oci.write_docker_archive, [image.layout_dirname, reference, archive], {})
         )
-        actions.append(cmd)
 
     task = targets.Target(
         targets=archives,
-        file_dep=[image.dirname / "manifest.json" for image in members],
+        file_dep=[image.layout_dirname / "index.json" for image in members],
         task_dep=["_image_boot_cache_mkdir_root"],
         task_name=variant,
     ).basic_task

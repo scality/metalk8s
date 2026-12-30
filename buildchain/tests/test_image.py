@@ -9,7 +9,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import pytest
 
-from buildchain import config, constants, image, versions
+from buildchain import config, constants, image, oci, versions
 from buildchain.targets import RemoteImage
 
 VARIANTS = sorted(image.BOOT_CACHE_VARIANTS)
@@ -21,15 +21,6 @@ variants = pytest.mark.parametrize("variant", VARIANTS)
 def members_of(variant: str) -> List[Any]:
     """The images a variant caches, as image targets."""
     return [image.CACHEABLE_IMAGES[name] for name in image.BOOT_CACHE_VARIANTS[variant]]
-
-
-def command_actions(task: dict) -> List[str]:
-    """Render the command-list actions of a task as searchable strings."""
-    return [
-        " ".join(map(str, action))
-        for action in task["actions"]
-        if isinstance(action, list)
-    ]
 
 
 class TestBootCacheVariants:
@@ -119,26 +110,31 @@ class TestBootCacheContextTask:
         assert task["targets"] == expected
 
     @variants
-    def test_archives_depend_on_the_saved_layers(self, variant: str) -> None:
+    def test_archives_depend_on_the_layouts(self, variant: str) -> None:
         task = image._boot_cache_context_task(variant)
         assert task["file_dep"] == [
-            member.dirname / "manifest.json" for member in members_of(variant)
+            member.layout_dirname / "index.json" for member in members_of(variant)
         ]
 
     @variants
-    def test_archives_convert_layers_and_carry_the_node_name(
+    def test_archives_come_from_the_layouts_and_carry_the_node_name(
         self, variant: str
     ) -> None:
         task = image._boot_cache_context_task(variant)
-        actions = command_actions(task)
-        members = members_of(variant)
-        assert len(actions) == len(members)
-        for member, archive, action in zip(
-            members, task["targets"], actions, strict=True
-        ):
-            assert f"dir:{member.dirname}" in action
-            reference = image._node_image_fullname(member.name, member.version)
-            assert f"docker-archive:{archive}:{reference}" in action
+        assert task["actions"][1:] == [
+            (
+                oci.write_docker_archive,
+                [
+                    member.layout_dirname,
+                    image._node_image_fullname(member.name, member.version),
+                    archive,
+                ],
+                {},
+            )
+            for member, archive in zip(
+                members_of(variant), task["targets"], strict=True
+            )
+        ]
 
     @variants
     def test_prepare_purges_stale_archives(
