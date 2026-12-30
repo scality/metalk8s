@@ -53,6 +53,7 @@ VAGRANT_UP_ARGS: Tuple[str, ...] = tuple(
 class ExtCommand(enum.Enum):
     """External commands used by the build chain."""
 
+    CRANE = os.getenv("CRANE_BIN", "crane")
     GIT = os.getenv("GIT_BIN", "git")
     GOFMT = os.getenv("GOFMT_BIN", "gofmt")
     HARDLINK = os.getenv("HARDLINK_BIN", "hardlink")

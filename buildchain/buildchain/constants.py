@@ -116,15 +116,6 @@ SKOPEO_COPY_DEFAULT_ARGS: List[str] = [*_SKOPEO_COPY_ARGS, "--format", "v2s2"]
 # Built images are copied from the Docker daemon in the OCI format.
 SKOPEO_COPY_OCI_ARGS: List[str] = [*_SKOPEO_COPY_ARGS, "--format", "oci"]
 
-# Pulled images keep their upstream manifests and blobs, byte for byte.
-SKOPEO_COPY_RAW_ARGS: List[str] = [*_SKOPEO_COPY_ARGS, "--preserve-digests"]
-
-SKOPEO_INSPECT_RAW_ARGS: List[str] = [
-    config.ExtCommand.SKOPEO.value,
-    "inspect",
-    "--raw",
-]
-
 # The only platform the ISO ships images for.
 IMAGE_PLATFORM: Dict[str, str] = {"os": "linux", "architecture": "amd64"}
 

@@ -8,7 +8,6 @@ The images are downloaded from a repository, by digest, and saved on the disk.
 All of these actions are done by a single task.
 """
 
-import hashlib
 import json
 import operator
 import re
@@ -19,7 +18,7 @@ from typing import Any, List, Optional
 
 from doit.tools import config_changed  # type: ignore
 
-from buildchain import constants
+from buildchain import config
 from buildchain import oci
 from buildchain import types
 
@@ -60,7 +59,7 @@ class RemoteImage(image.ContainerImage):
         self._repository = repository
         self._digest = digest
         self._remote_name = remote_name or name
-        kwargs.setdefault("task_dep", []).append("check_for:skopeo")
+        kwargs.setdefault("task_dep", []).append("check_for:crane")
         super().__init__(name=name, version=version, destination=destination, **kwargs)
 
     repository = property(operator.attrgetter("_repository"))
@@ -79,10 +78,7 @@ class RemoteImage(image.ContainerImage):
 
     def digest_of_tag(self) -> str:
         """Return the digest the tag of the image points to upstream."""
-        manifest = _skopeo(
-            [*constants.SKOPEO_INSPECT_RAW_ARGS, f"docker://{self.remote_fullname}"]
-        )
-        return f"sha256:{hashlib.sha256(manifest).hexdigest()}"
+        return _crane(["digest", self.remote_fullname]).decode().strip()
 
     @property
     def layout_dirname(self) -> Path:
@@ -109,10 +105,10 @@ class RemoteImage(image.ContainerImage):
 
 def write_oci_layout(img: RemoteImage) -> None:
     """Write the OCI layout of an image, with its upstream manifests unchanged."""
-    source = f"docker://{img.repository}/{img.remote_name}"
+    source = f"{img.repository}/{img.remote_name}"
     layout = img.layout_dirname
 
-    pinned = _skopeo([*constants.SKOPEO_INSPECT_RAW_ARGS, f"{source}@{img.digest}"])
+    pinned = _crane(["manifest", f"{source}@{img.digest}"])
     oci.write_blob(layout, pinned, img.digest)
     image_digest = img.digest
     if oci.media_type(pinned) in oci.INDEX_MEDIA_TYPES:
@@ -120,30 +116,19 @@ def write_oci_layout(img: RemoteImage) -> None:
             json.loads(pinned), img.remote_fullname_digest
         )
 
+    # crane either keeps every platform of an index, or drops the index: take
+    # the image alone from it, and point the layout to the index ourselves.
     with tempfile.TemporaryDirectory(dir=layout) as staging:
-        _skopeo(
-            [
-                *constants.SKOPEO_COPY_RAW_ARGS,
-                f"{source}@{image_digest}",
-                f"dir:{staging}",
-            ]
-        )
-        manifest = Path(staging, "manifest.json").read_bytes()
-        oci.write_blob(layout, manifest, image_digest)
-        content = json.loads(manifest)
-        # A manifest can list a layer twice, skopeo saves it once.
-        digests = {
-            descriptor["digest"]
-            for descriptor in [content["config"], *content["layers"]]
-        }
-        for digest in digests:
-            blob = oci.blob_path(layout, digest)
-            Path(staging, blob.name).rename(blob)
+        pulled = Path(staging, "image")
+        _crane(["pull", "--format=oci", f"{source}@{image_digest}", str(pulled)])
+        for blob in (pulled / "blobs" / "sha256").iterdir():
+            oci.move_blob(layout, blob, f"sha256:{blob.name}")
 
     oci.write_index(layout, pinned, img.version)
 
 
-def _skopeo(command: List[str]) -> bytes:
+def _crane(arguments: List[str]) -> bytes:
+    command = [config.ExtCommand.CRANE.value, *arguments]
     result = subprocess.run(command, capture_output=True, check=False)
     if result.returncode != 0:
         raise RuntimeError(

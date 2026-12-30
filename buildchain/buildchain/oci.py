@@ -46,6 +46,15 @@ def write_blob(layout: Path, content: bytes, digest: str) -> None:
     path.write_bytes(content)
 
 
+def move_blob(layout: Path, source: Path, digest: str) -> None:
+    """Move a file into a layout, as the blob of the given digest."""
+    path = blob_path(layout, digest)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    source.rename(path)
+    # The ISO keeps the mode, and the registry does not run as root.
+    path.chmod(0o644)
+
+
 def write_index(layout: Path, manifest: bytes, version: str) -> None:
     """Make a layout point to a manifest it holds, as its only image."""
     (layout / "oci-layout").write_text(json.dumps({"imageLayoutVersion": "1.0.0"}))

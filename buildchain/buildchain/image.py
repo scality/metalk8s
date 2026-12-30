@@ -141,7 +141,7 @@ def task_check_image_pins() -> types.TaskDict:
                 "help": "only check the images whose pin changed since this revision",
             }
         ],
-        "task_dep": ["check_for:git", "check_for:skopeo"],
+        "task_dep": ["check_for:git", "check_for:crane"],
         "uptodate": [False],
         "verbosity": 2,
     }

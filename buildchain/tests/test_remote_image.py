@@ -38,7 +38,7 @@ def digest_of(content: bytes) -> str:
 
 
 class Upstream:
-    """A registry holding one image, answering skopeo commands."""
+    """A registry holding one image, answering crane commands."""
 
     def __init__(
         self, platforms: List[str], indexed: bool = True, layer_repeats: int = 1
@@ -77,18 +77,24 @@ class Upstream:
 
     def run(self, command: List[str], **_: Any) -> subprocess.CompletedProcess:
         self.commands.append(command)
-        if "inspect" in command:
-            digest = command[-1].rsplit("@", 1)[1]
+        if command[1] == "manifest":
+            digest = command[2].rsplit("@", 1)[1]
             return subprocess.CompletedProcess(command, 0, self.blobs[digest], b"")
-        digest = command[-2].rsplit("@", 1)[1]
-        staging = Path(command[-1].removeprefix("dir:"))
-        manifest = self.blobs[digest]
-        (staging / "manifest.json").write_bytes(manifest)
-        content = json.loads(manifest)
-        for descriptor in [content["config"], *content["layers"]]:
-            blob = descriptor["digest"]
-            (staging / blob.removeprefix("sha256:")).write_bytes(self.blobs[blob])
-        (staging / "version").write_text("Directory Transport Version: 1.1\n")
+        assert command[1:3] == ["pull", "--format=oci"]
+        digest = command[3].rsplit("@", 1)[1]
+        # crane creates the layout, and writes its own `index.json`.
+        layout = Path(command[4])
+        blobs = layout / "blobs" / "sha256"
+        blobs.mkdir(parents=True)
+        (layout / "index.json").write_text("{}")
+        (layout / "oci-layout").write_text("{}")
+        content = json.loads(self.blobs[digest])
+        kept = [digest, content["config"]["digest"]]
+        kept += [layer["digest"] for layer in content["layers"]]
+        for name in kept:
+            path = blobs / name.removeprefix("sha256:")
+            path.write_bytes(self.blobs[name])
+            path.chmod(0o600)
         return subprocess.CompletedProcess(command, 0, b"", b"")
 
 
@@ -139,22 +145,17 @@ class TestUpToDate:
 
 
 class TestDigestOfTag:
-    def test_hashes_the_raw_manifest_of_the_tag(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_asks_the_registry(self, monkeypatch: pytest.MonkeyPatch) -> None:
         commands: List[List[str]] = []
 
         def run(command: List[str], **_: Any) -> subprocess.CompletedProcess:
             commands.append(command)
-            return subprocess.CompletedProcess(command, 0, b"manifest", b"")
+            return subprocess.CompletedProcess(command, 0, f"{DIGEST}\n".encode(), b"")
 
         monkeypatch.setattr(remote_image.subprocess, "run", run)
-        assert make_image().digest_of_tag() == digest_of(b"manifest")
+        assert make_image().digest_of_tag() == DIGEST
         assert commands == [
-            [
-                *remote_image.constants.SKOPEO_INSPECT_RAW_ARGS,
-                "docker://registry.invalid/project/some-image:1.0.0",
-            ]
+            ["crane", "digest", "registry.invalid/project/some-image:1.0.0"]
         ]
 
 
@@ -203,16 +204,15 @@ class TestOCILayout:
         kept += [layer["digest"] for layer in manifest["layers"]]
         for digest in kept:
             assert blob(image, digest).read_bytes() == upstream.blobs[digest]
+            assert blob(image, digest).stat().st_mode & 0o777 == 0o644
         assert len(list((image.layout_dirname / "blobs" / "sha256").iterdir())) == 4
 
     def test_copies_the_amd64_image_by_digest(
         self, tmp_path: Path, upstream: Upstream
     ) -> None:
         write_layout(tmp_path, upstream)
-        copy = upstream.commands[-1]
-        assert "--preserve-digests" in copy
-        assert copy[-2] == (
-            f"docker://registry.invalid/project/some-image@{upstream.images['linux/amd64']}"
+        assert upstream.commands[-1][3] == (
+            f"registry.invalid/project/some-image@{upstream.images['linux/amd64']}"
         )
 
     def test_leaves_no_staging_behind(self, tmp_path: Path, upstream: Upstream) -> None:
@@ -259,7 +259,7 @@ class TestOCILayout:
         with pytest.raises(ValueError, match="expected a blob of digest"):
             write_layout(tmp_path, upstream)
 
-    def test_a_failing_skopeo_is_an_error(
+    def test_a_failing_crane_is_an_error(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def fail(command: List[str], **_: Any) -> subprocess.CompletedProcess:

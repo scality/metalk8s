@@ -75,6 +75,19 @@ def read_archive(path: Path) -> Dict[str, Any]:
         }
 
 
+class TestMoveBlob:
+    def test_everyone_can_read_it(self, tmp_path: Path, layout: Path) -> None:
+        # The ISO keeps the mode, and the registry does not run as root.
+        source = tmp_path / "blob"
+        source.write_bytes(b"layer")
+        source.chmod(0o600)
+        digest = digest_of(b"layer")
+        oci.move_blob(layout, source, digest)
+        assert blob(layout, digest).read_bytes() == b"layer"
+        assert blob(layout, digest).stat().st_mode & 0o777 == 0o644
+        assert not source.exists()
+
+
 class TestDockerArchive:
     def test_holds_the_image_unchanged(self, tmp_path: Path, layout: Path) -> None:
         image = Image([b"first", b"second"])
