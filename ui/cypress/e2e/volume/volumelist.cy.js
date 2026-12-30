@@ -14,8 +14,10 @@ describe('Volume list', () => {
     cy.stubHistory();
 
     // Specify a fake now timestamp to make sure the alert is active.
+    // Only Date is faked: TanStack Query notifies its observers through setTimeout,
+    // so frozen timers would leave the shell on its loader.
     const now = new Date('2020-11-09T08:33:26.330Z').getTime();
-    cy.clock(now);
+    cy.clock(now, ['Date']);
 
     // Volume `master-0-alertmanager` has alert.
     // According to the default sorting rule, it should appear at the first place.
