@@ -3,7 +3,8 @@ import { IconName } from '@scality/core-ui/dist/components/icon/Icon.component';
 import { Loader } from '@scality/core-ui/dist/components/loader/Loader.component';
 import { SolutionUI } from '@scality/module-federation';
 import React, { useMemo, useSyncExternalStore } from 'react';
-import { useQueries, UseQueryResult } from 'react-query';
+import { type UseQueryResult, useQueries } from '@tanstack/react-query';
+import { type LoadStatus, toLoadStatus } from '../loadStatus';
 import { useShellConfig } from './ShellConfigProvider';
 import { useShellHistory } from './ShellHistoryProvider';
 import { useDeployedApps, useDeployedAppsRetriever } from './UIListProvider';
@@ -386,10 +387,10 @@ export const ConfigurationProvider = ({ children }: { children: React.ReactNode 
   const { updateWebFingersState } = useWebFingersStore();
   const deployedUIs = useDeployedApps();
 
-  const results = useQueries(
-    deployedUIs.flatMap((ui) => [
+  const results = useQueries({
+    queries: deployedUIs.flatMap((ui) => [
       {
-        queryKey: `${ui.name}.${ui.kind}.${ui.version}-buildtime-WebFinger`,
+        queryKey: [`${ui.name}.${ui.kind}.${ui.version}-buildtime-WebFinger`],
         refetchOnWindowFocus: false,
         queryFn: () => {
           return fetch(`${ui.url}/.well-known/micro-app-configuration?version=${ui.version}`).then(async (r) => {
@@ -422,7 +423,7 @@ export const ConfigurationProvider = ({ children }: { children: React.ReactNode 
         },
       },
       {
-        queryKey: `${ui.name}.${ui.kind}.${ui.version}-runtime-WebFinger`,
+        queryKey: [`${ui.name}.${ui.kind}.${ui.version}-runtime-WebFinger`],
         refetchOnWindowFocus: false,
         queryFn: () => {
           return fetch(`${ui.url}/.well-known/runtime-app-configuration?version=${ui.version}`).then((r) => {
@@ -435,15 +436,15 @@ export const ConfigurationProvider = ({ children }: { children: React.ReactNode 
         },
       },
     ]),
-  );
+  });
 
   useMemo(() => {
     updateWebFingersState(results);
   }, [results]);
 
-  const statuses = Array.from(new Set(results.map((result) => result.status)));
+  const statuses = Array.from(new Set(results.map(toLoadStatus)));
 
-  const globalStatus = statuses.includes('error')
+  const globalStatus: LoadStatus = statuses.includes('error')
     ? 'error'
     : statuses.includes('loading')
       ? 'loading'

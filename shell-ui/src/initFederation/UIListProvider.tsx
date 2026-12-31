@@ -1,6 +1,6 @@
 import React from 'react';
 import { createContext, useContext } from 'react';
-import { useQuery } from 'react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Loader } from '@scality/core-ui/dist/components/loader/Loader.component';
 import { ErrorPage500 } from '@scality/core-ui/dist/components/error-pages/ErrorPage500.component';
 import { z } from 'zod';
@@ -64,9 +64,9 @@ export const useDeployedApps = (selectors?: { kind?: string; name?: string }): V
   return retrieveDeployedApps(selectors);
 };
 export const UIListProvider = ({ children, discoveryURL }: { children: React.ReactNode; discoveryURL: string }) => {
-  const { status, data } = useQuery(
-    'discoveredUIs',
-    async () => {
+  const { status, data } = useQuery({
+    queryKey: ['discoveredUIs'],
+    queryFn: async () => {
       const r = await fetch(discoveryURL, { cache: 'no-cache' });
       if (r.ok) {
         const rawData = await r.json();
@@ -93,10 +93,8 @@ export const UIListProvider = ({ children, discoveryURL }: { children: React.Rea
         return Promise.reject();
       }
     },
-    {
-      refetchOnWindowFocus: false,
-    },
-  );
+    refetchOnWindowFocus: false,
+  });
 
   return (
     <UIListContext.Provider
@@ -104,7 +102,7 @@ export const UIListProvider = ({ children, discoveryURL }: { children: React.Rea
         uis: data,
       }}
     >
-      {(status === 'loading' || status === 'idle') && <Loader size="massive" centered={true} aria-label="loading" />}
+      {status === 'pending' && <Loader size="massive" centered={true} aria-label="loading" />}
       {status === 'error' && <ErrorPage500 data-cy="sc-error-page500" />}
       {status === 'success' && children}
     </UIListContext.Provider>
