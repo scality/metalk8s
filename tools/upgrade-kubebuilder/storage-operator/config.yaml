@@ -39,4 +39,11 @@ delete:
   - internal/controller/volume_controller_test.go
 
 extra_commands:
+  # OpenTelemetry pins, newer than what the scaffold pulls in. Remove them once
+  # the scaffold brings v1.48.0 or later, or they would hold it back.
+  - - go
+    - get
+    - go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.48.0
+    - go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.48.0
+  - ["go", "mod", "tidy"]
   - ["make", "metalk8s"]

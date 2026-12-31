@@ -236,6 +236,12 @@ or the scaffold one) requires the same k8s.io minor, by reading its `go.mod` on
 the Go module proxy. On mismatch, a warning is printed: bump
 `controller_runtime` along with `k8s_libs`.
 
+Other Go modules have no dedicated key. To bump one past what the scaffold pulls
+in, e.g. for a CVE fix, add a `go get <module>@<version>` followed by
+`go mod tidy` to `extra_commands`: changing `go.mod` alone, as Dependabot does,
+fails the `check_upgrade_*` CI jobs. Remove the pin once the scaffold brings that
+version or a newer one, otherwise `go get` downgrades it.
+
 This is CI-friendly: zero interactive input during reconciliation.
 
 ### Running the upgrade
