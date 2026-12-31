@@ -1,4 +1,4 @@
-import { useQuery } from 'react-query';
+import type { UseQueryOptions } from '@tanstack/react-query';
 import { REFRESH_METRICS_GRAPH } from '../../constants';
 import { allSizeUnitsToBytes, bytesToSize } from '../utils';
 import { useK8sApiConfig } from '../k8s/api';
@@ -12,9 +12,8 @@ export const volumesKey = {
   volumeObject: (volumeName) => ['volumes', 'object', volumeName],
   persitant: ['persistentVolumes'],
 };
-export const getNodesCountQuery = (k8sUrl: string, getToken: getTokenType): typeof useQuery => {
+export const getNodesCountQuery = (k8sUrl: string, getToken: getTokenType): UseQueryOptions<number> => {
   return {
-    // @ts-expect-error - FIXME when you are working on it
     queryKey: ['countNodes'],
     queryFn: async () =>
       fetch(`${k8sUrl}/api/v1/nodes`, {
@@ -33,10 +32,9 @@ export const getNodesCountQuery = (k8sUrl: string, getToken: getTokenType): type
     refetchInterval: REFRESH_METRICS_GRAPH,
   };
 };
-export const getVolumesCountQuery = (k8sUrl: string, getToken: getTokenType): typeof useQuery => {
+export const getVolumesCountQuery = (k8sUrl: string, getToken: getTokenType): UseQueryOptions<number> => {
   return {
-    // @ts-expect-error - FIXME when you are working on it
-    queryKey: 'countVolumes',
+    queryKey: ['countVolumes'],
     queryFn: async () =>
       fetch(`${k8sUrl}/api/v1/persistentvolumes`, {
         headers: {

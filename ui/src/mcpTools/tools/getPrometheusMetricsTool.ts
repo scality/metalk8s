@@ -22,9 +22,9 @@ class PrometheusFailure extends Error {
  * gets the prefixes or the matches.
  */
 const readMetadata = (context: ToolContext, url: string) =>
-  context.queryClient.fetchQuery(
-    ['prometheusMetadata', url],
-    async () => {
+  context.queryClientV5.fetchQuery({
+    queryKey: ['prometheusMetadata', url],
+    queryFn: async () => {
       const token = await context.getToken();
       if (!token) throw new PrometheusFailure(401);
 
@@ -34,10 +34,12 @@ const readMetadata = (context: ToolContext, url: string) =>
       if (response?.error) throw new PrometheusFailure(response.error.response?.status);
       return (response?.data ?? {}) as Metadata;
     },
-    // cacheTime as long as staleTime: fetchQuery leaves no observer, so the default 5 minutes would
+    staleTime: METADATA_STALE_MS,
+    // gcTime as long as staleTime: fetchQuery leaves no observer, so the default 5 minutes would
     // drop the 2 MB before it ever goes stale and the next call would fetch it again.
-    { staleTime: METADATA_STALE_MS, cacheTime: METADATA_STALE_MS, retry: false },
-  );
+    gcTime: METADATA_STALE_MS,
+    retry: false,
+  });
 
 /** The first word of each name, and how many metrics share it, largest first. */
 const prefixesOf = (names: string[]) => {

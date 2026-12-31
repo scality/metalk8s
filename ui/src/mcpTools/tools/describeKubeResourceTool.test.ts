@@ -1,4 +1,4 @@
-import { QueryClient } from 'react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { k8sApi } from '../../services/k8s/clients';
 import { kubeDescriptionQuery } from '../../services/k8s/describe';
 import type { ToolContext } from '../types';
@@ -27,7 +27,7 @@ const makeContext = (overrides: Partial<ToolContext> = {}): ToolContext =>
     getToken: jest.fn().mockResolvedValue('a-fresh-token'),
     userData: undefined,
     selfConfiguration: { url: '/api/kubernetes' },
-    queryClient: new QueryClient(),
+    queryClientV5: new QueryClient(),
     ...overrides,
   }) as ToolContext;
 
@@ -143,7 +143,7 @@ describe('describeKubeResource', () => {
     expect(JSON.stringify(result)).not.toContain('YWRtaW4=');
     // Nor in the cache shell-ui shares with every app: it is redacted before it is cached.
     const cached = JSON.stringify(
-      context.queryClient
+      context.queryClientV5
         .getQueryCache()
         .getAll()
         .map((query) => query.state.data),
@@ -162,7 +162,7 @@ describe('describeKubeResource', () => {
     const context = makeContext();
     // A reader that keeps the object whole, within the tool's staleTime.
     const target = { kind: 'secrets', apiVersion: 'v1', base: '/api/v1', namespaced: true };
-    await context.queryClient.fetchQuery(
+    await context.queryClientV5.fetchQuery(
       kubeDescriptionQuery(
         k8sApi('/api/kubernetes', 'a-fresh-token'),
         target,
@@ -198,7 +198,7 @@ describe('describeKubeResource', () => {
     expect(result.resource).toMatchObject({ id: 'fake-client', secret: 'hidden' });
     expect(result.omitted).toContain('credentials (fields kept)');
     const cached = JSON.stringify(
-      context.queryClient
+      context.queryClientV5
         .getQueryCache()
         .getAll()
         .map((query) => query.state.data),

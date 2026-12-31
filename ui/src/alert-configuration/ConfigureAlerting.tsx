@@ -214,7 +214,7 @@ export default function ConfigureAlerting() {
   const labelWidth = '18.5rem';
 
   const disableFormButton =
-    editAlertMutation.isLoading || sendTestAlertMutation.isLoading || !formState.isDirty || !formState.isValid;
+    editAlertMutation.isPending || sendTestAlertMutation.isPending || !formState.isDirty || !formState.isValid;
 
   if (alertConfiguration.status === 'loading') {
     return <div>Loading...</div>;
@@ -251,9 +251,9 @@ export default function ConfigureAlerting() {
                         }
                       : undefined
                   }
-                  disabled={sendTestAlertMutation.isLoading || editAlertMutation.isLoading || !formState.isValid}
+                  disabled={sendTestAlertMutation.isPending || editAlertMutation.isPending || !formState.isValid}
                   label={
-                    sendTestAlertMutation.isLoading ? (
+                    sendTestAlertMutation.isPending ? (
                       <Text
                         style={{
                           display: 'flex',
@@ -282,7 +282,7 @@ export default function ConfigureAlerting() {
                       : undefined
                   }
                   label={
-                    editAlertMutation.isLoading ? (
+                    editAlertMutation.isPending ? (
                       <Text
                         style={{
                           display: 'flex',

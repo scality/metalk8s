@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import type { UseQueryOptions } from 'react-query';
-import 'react-query';
+import type { UseQueryOptions } from '@tanstack/react-query';
 import { LineTimeSerieChart, useChartId, useMetricsTimeSpan } from '@scality/core-ui/dist/next';
 import { convertPrometheusResultToSerieWithAverage } from '../services/graphUtils';
 import { CLUSTER_AVERAGE, HEIGHT_DEFAULT_CHART, NODE_SYNC_ID } from '../constants';

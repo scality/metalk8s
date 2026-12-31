@@ -81,11 +81,11 @@ export function createDescribeKubeResourceTool(context: ToolContext) {
         const clients = await kubeClients(context);
 
         // Whether the kind is served, and namespaced: that decides if a namespace is required.
-        const target = await context.queryClient.fetchQuery(kubeDiscoveryQuery(clients, request));
+        const target = await context.queryClientV5.fetchQuery(kubeDiscoveryQuery(clients, request));
 
         // What reaches the model is decided here, inside the queryFn, so the shared cache never
         // holds what is withheld.
-        const description = await context.queryClient.fetchQuery(
+        const description = await context.queryClientV5.fetchQuery(
           kubeDescriptionQuery(
             clients,
             target,

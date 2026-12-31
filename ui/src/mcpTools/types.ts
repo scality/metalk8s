@@ -6,6 +6,7 @@
  * Copied from shell-ui/src/mcp/types.ts, which is the definition both sides actually use — keep
  * them in step.
  */
+import type { QueryClient as TanstackQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from 'react-query';
 
 export type UserData = {
@@ -31,13 +32,15 @@ export type ToolContext = {
    */
   selfConfiguration: Record<string, unknown>;
   /**
-   * The shell-ui–owned QueryClient, shared across every federated app via
-   * <QueryClientProvider contextSharing> (see FederatedApp.tsx). Tools use
+   * The shell-ui–owned react-query 3 QueryClient, shared across every federated app via
+   * `contextSharing` (see shell-ui/src/QueryClientProvider.tsx). Tools use
    * this to keep the chat-side UI panels in sync with their mutations —
    * `invalidateQueries`, `setQueryData` for optimistic updates, or
    * `refetchQueries` — picking the strategy that fits the operation.
    */
   queryClient: QueryClient;
+  /** The shell-ui–owned TanStack Query v5 client, for the tools of apps that moved to v5. */
+  queryClientV5: TanstackQueryClient;
 };
 
 /**

@@ -31,8 +31,9 @@ export const unreadable = (source: 'Alertmanager' | 'Prometheus', httpStatus?: n
 
 /**
  * shell-ui's AlertProvider query. The navbar mounts it on every page — through this app's
- * AlertsNavbarUpdater — and refetches it every 30 s, into the QueryClient the shell shares with
- * every app and hands the tools as context.queryClient.
+ * AlertsNavbarUpdater — and refetches it every 30 s. Its data is read from the shell's react-query 3
+ * client, handed to the tools as context.queryClient, until MK8S-592 moves it to
+ * context.queryClientV5.
  */
 const ALERTS_QUERY_KEY = ['activeAlerts'];
 

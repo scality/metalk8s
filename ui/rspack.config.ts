@@ -148,6 +148,12 @@ const config: Configuration = {
           singleton: true,
           requiredVersion: deps['react-dom'],
         },
+        // The shell's v5 client reaches this app only through this shared module: v5 has no
+        // `contextSharing`, so a second copy would bring a context with no client in it.
+        '@tanstack/react-query': {
+          singleton: true,
+          requiredVersion: deps['@tanstack/react-query'],
+        },
       },
     }),
     new rspack.CopyRspackPlugin({

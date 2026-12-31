@@ -20,9 +20,8 @@ import StatusIcon from '../components/StatusIcon';
 import { STATUS_CRITICAL, STATUS_HEALTH, STATUS_WARNING } from '../constants';
 import { useAskAssistant, useUserAccessRight } from '../hooks';
 import { compareHealth } from '../services/utils';
-import { useAlerts } from './AlertProvider';
+import { type ShellAlertsStatus, useAlerts } from './AlertProvider';
 import type { Alert } from '../services/alertUtils';
-import type { QueryStatus } from 'react-query';
 import { useBasenameRelativeNavigate } from '@scality/module-federation';
 
 const AlertPageHeaderContainer = styled.div`
@@ -156,7 +155,7 @@ function AlertPageHeader({
 type ActiveAlertTabProps = {
   columns: Record<string, unknown>[];
   data: Alert[];
-  status: QueryStatus;
+  status: ShellAlertsStatus;
 };
 
 const ActiveAlertTab = React.memo(

@@ -29,11 +29,11 @@ describe('the dashboard inventory panel', () => {
   beforeAll(() => {
     // Have to any type jest.fn function to avoid Flow warning for mockImplementation()
     (getVolumesCountQuery as any).mockImplementation(() => ({
-      queryKey: 'countVolumes',
+      queryKey: ['countVolumes'],
       queryFn: () => 4,
     }));
     (getNodesCountQuery as any).mockImplementation(() => ({
-      queryKey: 'countNodes',
+      queryKey: ['countNodes'],
       queryFn: () => 6,
     }));
   });
@@ -82,15 +82,15 @@ describe('the dashboard inventory panel', () => {
     expect(screen.getAllByLabelText(`Nodes status is ${STATUS_HEALTH}`).length).toEqual(1);
     expect(screen.getAllByLabelText(`Volumes status is ${STATUS_HEALTH}`).length).toEqual(1);
   });
-  test('displays the loader if the query does not return a result', async () => {
+  test('displays the loader while the counts are loading', async () => {
     // Have to any type jest.fn function to avoid Flow warning for mockImplementation()
     (getVolumesCountQuery as any).mockImplementation(() => ({
-      queryKey: 'countVolumes',
-      queryFn: () => {},
+      queryKey: ['countVolumes'],
+      queryFn: () => new Promise(() => {}),
     }));
     (getNodesCountQuery as any).mockImplementation(() => ({
-      queryKey: 'countNodes',
-      queryFn: () => {},
+      queryKey: ['countNodes'],
+      queryFn: () => new Promise(() => {}),
     }));
     // Render
     render(<DashboardInventory />);

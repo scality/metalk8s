@@ -2,6 +2,7 @@ import { ConstrainedText, FormattedDateTime, spacing } from '@scality/core-ui';
 import { Box, Table } from '@scality/core-ui/dist/next';
 import { STATUS_CRITICAL, STATUS_WARNING } from '../constants';
 import { useAskAssistant } from '../hooks';
+import type { ShellAlertsStatus } from '../containers/AlertProvider';
 import { Alert } from '../services/alertUtils';
 import { useURLQuery } from '../services/utils';
 import ActiveAlertsFilter from './ActiveAlertsFilters';
@@ -10,7 +11,7 @@ import CircleStatus from './CircleStatus';
 import { useIntl } from 'react-intl';
 import { NotBoundContainer } from './style/CommonLayoutStyle';
 
-const AlertsTab = ({ alerts, status }: { alerts: Alert[]; status: 'idle' | 'loading' | 'error' | 'success' }) => {
+const AlertsTab = ({ alerts, status }: { alerts: Alert[]; status: ShellAlertsStatus }) => {
   const query = useURLQuery();
   // Without Guardian on this platform there is no column at all, rather than an empty one.
   const { isAvailable: canAskGuardian } = useAskAssistant();
