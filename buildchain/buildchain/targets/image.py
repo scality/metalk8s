@@ -102,13 +102,12 @@ class ContainerImage(base.AtomicTarget):
         return saved
 
     def prepare_layout(self) -> None:
-        """Make room for skopeo to write the OCI layout.
+        """Make room for the OCI layout.
 
-        skopeo adds to an existing layout, which would ship the previous
-        version along, and fails if the parent directory does not exist.
+        A previous version of the image would ship along with the new one.
         """
         coreutils.rm_rf(self.layout_dirname)
-        self.layout_dirname.parent.mkdir(parents=True, exist_ok=True)
+        self.layout_dirname.mkdir(parents=True)
 
     def clean_layout(self) -> None:
         """Delete the OCI layout, and the parent directories it leaves empty."""

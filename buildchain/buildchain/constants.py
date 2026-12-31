@@ -101,23 +101,13 @@ def git_ref() -> Optional[str]:
 GIT_REF = git_ref()
 
 # }}}
-# Skopeo default arguments {{{
-
-_SKOPEO_COPY_ARGS: List[str] = [
-    config.ExtCommand.SKOPEO.value,
-    "--override-os",
-    "linux",
-    "--insecure-policy",
-    "copy",
-]
-
-SKOPEO_COPY_DEFAULT_ARGS: List[str] = [*_SKOPEO_COPY_ARGS, "--format", "v2s2"]
-
-# Built images are copied from the Docker daemon in the OCI format.
-SKOPEO_COPY_OCI_ARGS: List[str] = [*_SKOPEO_COPY_ARGS, "--format", "oci"]
+# Container images {{{
 
 # The only platform the ISO ships images for.
 IMAGE_PLATFORM: Dict[str, str] = {"os": "linux", "architecture": "amd64"}
+
+# The BuildKit builder of the images we build for the ISO.
+BUILDX_BUILDER: str = "metalk8s"
 
 # }}}
 # Alert tree definitions {{{

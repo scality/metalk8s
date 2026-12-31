@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import pytest
+from doit.task import dict_to_task  # type: ignore
 
 from buildchain import config, constants, image, oci, versions
 from buildchain.targets import RemoteImage
@@ -203,6 +204,12 @@ class TestArchives:
                 for variant in VARIANTS
             },
         }
+
+
+def test_doit_accepts_the_actions() -> None:
+    # It refuses some callables, like the built-in ones, and only once it runs.
+    for img in TestOCILayouts.saved_images():
+        assert dict_to_task({**img.task, "name": img.name}).actions
 
 
 class TestOCILayouts:

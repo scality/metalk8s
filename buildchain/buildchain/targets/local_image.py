@@ -11,7 +11,6 @@ All of these actions are done by a single task.
 
 from io import BytesIO
 import operator
-import os
 import re
 from pathlib import Path
 import tarfile
@@ -41,7 +40,9 @@ class ExplicitContext:  # pylint: disable=too-few-public-methods
     def build_tar(self) -> BytesIO:
         """Build a tar archive in memory for this `docker build` context."""
         fileobj = BytesIO()
-        with tarfile.open(fileobj=fileobj, mode="w") as tar:
+        # `docker buildx` does not recognize an archive that starts with an
+        # extended header, as the default format can.
+        with tarfile.open(fileobj=fileobj, mode="w", format=tarfile.GNU_FORMAT) as tar:
             tar.add(str(self.dockerfile), arcname="Dockerfile")
             for item in self.contents:
                 tar.add(str(self.base_dir / item), arcname=str(item))
@@ -74,8 +75,9 @@ class LocalImage(image.ContainerImage):
                                instance (defaults to the directory containing
                                the Dockerfile)
             build_args:        build arguments
-            repository:        if set, save the image as an OCI layout named
-                               after `<repository>/<name>`
+            repository:        if set, build the image as an OCI layout named
+                               after `<repository>/<name>`, otherwise keep it
+                               in Docker, to run it
 
         Keyword Arguments:
             They are passed to `ContainerImage` init method.
@@ -98,8 +100,9 @@ class LocalImage(image.ContainerImage):
         self._repository = repository
         self._build_args = build_args or {}
         kwargs.setdefault("file_dep", []).append(self.dockerfile)
-        kwargs.setdefault("task_dep", []).append("check_for:skopeo")
         kwargs.setdefault("calc_dep", []).append(f"_image_calc_build_deps:{name}")
+        if repository is not None:
+            kwargs.setdefault("task_dep", []).append("_image_builder")
         super().__init__(name=name, version=version, destination=destination, **kwargs)
 
     dockerfile = property(operator.attrgetter("_dockerfile"))
@@ -149,18 +152,18 @@ class LocalImage(image.ContainerImage):
             {
                 "title": lambda _: self.show("IMG BUILD"),
                 "doc": f"Build {self.name} container image.",
-                "actions": [(docker_command.docker_build, [self], {})],
-                "uptodate": [
-                    (docker_command.docker_image_exists, [self.tag], {}),
-                    # Docker may still hold this version from an earlier build,
-                    # while the OCI layout holds another one.
-                    config_changed(self.version),
-                ],
+                "uptodate": [config_changed(self.version)],
             }
         )
-        if self.repository is not None:
-            saved = self.saved_as(self._write_layout())
-            task.update(saved, actions=[*task["actions"], *saved["actions"]])
+        if self.repository is None:
+            task["actions"] = [(docker_command.docker_build, [self], {})]
+            task["uptodate"].append(
+                (docker_command.docker_image_exists, [self.tag], {})
+            )
+        else:
+            task.update(
+                self.saved_as([(docker_command.docker_build_layout, [self], {})])
+            )
         return task
 
     @property
@@ -174,16 +177,6 @@ class LocalImage(image.ContainerImage):
         task["title"] = lambda _: f"{'CALC DEPS': <{constants.CMD_WIDTH}} {self.name}"
         task["actions"] = [self.load_deps_from_dockerfile]
         return task
-
-    def _write_layout(self) -> List[types.Action]:
-        """Return the actions used to save the image as an OCI layout."""
-        cmd = list(constants.SKOPEO_COPY_OCI_ARGS)
-        docker_host = os.getenv("DOCKER_HOST")
-        if docker_host is not None:
-            cmd.extend(["--src-daemon-host", f"http://{docker_host}"])
-        cmd.append(f"docker-daemon:{self.tag}")
-        cmd.append(f"oci:{self.layout_dirname}:{self.version}")
-        return [cmd]
 
     @staticmethod
     def _expand_dep(dep: Path) -> List[Path]:

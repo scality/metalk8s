@@ -54,6 +54,7 @@ class ExtCommand(enum.Enum):
     """External commands used by the build chain."""
 
     CRANE = os.getenv("CRANE_BIN", "crane")
+    DOCKER = os.getenv("DOCKER_BIN", "docker")
     GIT = os.getenv("GIT_BIN", "git")
     GOFMT = os.getenv("GOFMT_BIN", "gofmt")
     HARDLINK = os.getenv("HARDLINK_BIN", "hardlink")
@@ -61,7 +62,6 @@ class ExtCommand(enum.Enum):
     IMPLANTISOMD5 = os.getenv("IMPLANTISOMD5_BIN", "implantisomd5")
     MAKE = os.getenv("MAKE_BIN", "make")
     MKISOFS = os.getenv("MKISOFS_BIN", "mkisofs")
-    SKOPEO = os.getenv("SKOPEO_BIN", "skopeo")
     TOX = os.getenv("TOX_BIN", "tox")
     VAGRANT = os.getenv("VAGRANT_BIN", "vagrant")
     KUSTOMIZE = os.getenv("KUSTOMIZE_BIN", "kustomize")

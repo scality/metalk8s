@@ -3,7 +3,7 @@
 """Unit tests for `LocalImage`."""
 
 from pathlib import Path
-from typing import Any, List
+from typing import Any
 from unittest.mock import ANY
 
 from doit_helpers import up_to_date_after
@@ -22,13 +22,6 @@ def make_image(**kwargs: Any) -> LocalImage:
     }
     defaults.update(kwargs)
     return LocalImage(**defaults)
-
-
-def flatten_actions(actions: List[Any]) -> str:
-    """Render command-list actions as one searchable string."""
-    return "\n".join(
-        " ".join(map(str, action)) for action in actions if isinstance(action, list)
-    )
 
 
 REPOSITORY = "registry.invalid/project"
@@ -74,16 +67,6 @@ class TestArchiveReference:
         assert not image.archive_filepath.exists()
 
 
-def oci_copy(image: LocalImage) -> str:
-    """The skopeo command writing the OCI layout."""
-    (action,) = (
-        line
-        for line in flatten_actions(image.task["actions"]).splitlines()
-        if " oci:" in line
-    )
-    return action
-
-
 class TestNoRepository:
     """Without a `repository`, the image stays in Docker: a builder."""
 
@@ -101,39 +84,35 @@ class TestOCILayout:
         )
         assert image.layout_dirname / "index.json" in image.task["targets"]
 
-    def test_copied_from_the_daemon_under_its_version(self) -> None:
+    def test_built_as_a_layout(self) -> None:
         image = make_image(repository=REPOSITORY)
-        action = oci_copy(image)
-        assert "--format oci" in action
-        assert action.endswith(
-            f"docker-daemon:{image.tag} oci:{image.layout_dirname}:1.0.0"
-        )
+        assert image.task["actions"] == [
+            image.prepare_layout,
+            (docker_command.docker_build_layout, [image], {}),
+        ]
 
-    def test_prepared_before_the_copy(self) -> None:
-        image = make_image(repository=REPOSITORY)
-        actions = image.task["actions"]
-        index = next(
-            i
-            for i, action in enumerate(actions)
-            if isinstance(action, list) and str(action[-1]).startswith("oci:")
-        )
-        assert actions[index - 1] == image.prepare_layout
+    def test_needs_the_builder(self) -> None:
+        assert "_image_builder" in make_image(repository=REPOSITORY).task["task_dep"]
+        assert "_image_builder" not in make_image().task["task_dep"]
+
+    def test_docker_does_not_need_to_hold_the_image(self) -> None:
+        # The build does not load it there.
+        checks = make_image(repository=REPOSITORY).task["uptodate"]
+        assert not [check for check in checks if isinstance(check, tuple)]
 
     def test_prepare_purges_the_previous_layout(self, tmp_path: Path) -> None:
-        # skopeo adds to an existing layout: the previous version would ship.
+        # Its blobs would ship along with the new ones.
         image = make_image(repository=REPOSITORY, destination=tmp_path)
         stale = image.layout_dirname / "blobs" / "sha256" / "stale"
         stale.parent.mkdir(parents=True)
         stale.touch()
         image.prepare_layout()
-        assert not image.layout_dirname.exists()
-        assert image.layout_dirname.parent.is_dir()
+        assert list(image.layout_dirname.iterdir()) == []
 
-    def test_prepare_creates_the_parent(self, tmp_path: Path) -> None:
-        # skopeo refuses to write a layout whose parent does not exist.
+    def test_prepare_creates_the_layout(self, tmp_path: Path) -> None:
         image = make_image(repository=REPOSITORY, destination=tmp_path / "images")
         image.prepare_layout()
-        assert image.layout_dirname.parent.is_dir()
+        assert image.layout_dirname.is_dir()
 
     def test_clean_leaves_no_empty_parent(self, tmp_path: Path) -> None:
         # CI checks that `doit clean` leaves no `_build` behind.

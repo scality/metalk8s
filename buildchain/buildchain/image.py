@@ -37,6 +37,7 @@ from buildchain import builder
 from buildchain import config
 from buildchain import constants
 from buildchain import coreutils
+from buildchain import docker_command
 from buildchain import oci
 from buildchain import targets
 from buildchain import types
@@ -63,6 +64,17 @@ def task__image_mkdir_root() -> types.TaskDict:
     return targets.Mkdir(
         directory=constants.ISO_IMAGE_ROOT, task_dep=["_iso_mkdir_root"]
     ).task
+
+
+def task__image_builder() -> types.TaskDict:
+    """Create the BuildKit builder of the images we ship."""
+    return {
+        "title": lambda _: f"{'IMG BUILDER': <{constants.CMD_WIDTH}} "
+        f"{constants.BUILDX_BUILDER}",
+        "actions": [docker_command.create_builder],
+        "task_dep": ["check_for:docker"],
+        "uptodate": [False],
+    }
 
 
 def task__image_pull() -> Iterator[types.TaskDict]:
