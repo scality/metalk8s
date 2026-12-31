@@ -4,6 +4,7 @@
  * It contains only what shell-ui itself owns. Micro-frontends extend it with their own
  * app-specific context derived from selfConfiguration.
  */
+import type { QueryClient as TanstackQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from 'react-query';
 import type { UserData } from '../auth/AuthProvider';
 export type { UserData };
@@ -23,11 +24,13 @@ export type ToolContext = {
    */
   selfConfiguration: Record<string, unknown>;
   /**
-   * The shell-ui–owned QueryClient, shared across every federated app via
-   * <QueryClientProvider contextSharing> (see FederatedApp.tsx). Tools use
+   * The shell-ui–owned react-query 3 QueryClient, shared across every federated app via
+   * `contextSharing` (see QueryClientProvider.tsx). Tools use
    * this to keep the chat-side UI panels in sync with their mutations —
    * `invalidateQueries`, `setQueryData` for optimistic updates, or
    * `refetchQueries` — picking the strategy that fits the operation.
    */
   queryClient: QueryClient;
+  /** The shell-ui–owned TanStack Query v5 client, for the tools of apps that moved to v5. */
+  queryClientV5: TanstackQueryClient;
 };
