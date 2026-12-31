@@ -11,6 +11,8 @@ Ensure namespace is created before deploying node-warden-operator:
     - require_in:
       - sls: metalk8s.addons.node-warden-operator.deployed.chart
 
+# The two gates below (Deployment Ready and webhook CA bundle) do not prove the
+# webhook endpoint is routable, which is why policy.sls retries the apply.
 Wait for the node-warden-operator to be Ready:
   test.configurable_test_state:
     - changes: False
