@@ -5,10 +5,9 @@ import { coreUIAvailableThemes } from '@scality/core-ui/dist/style/theme';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PropsWithChildren } from 'react';
-import { QueryClient } from 'react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { UserData } from '../auth/AuthProvider';
 import type { RuntimeWebFinger } from '../initFederation/ConfigurationProviders';
-import { QueryClientProvider } from '../QueryClientProvider';
 import { _InternalInstanceName } from './InstanceName';
 
 jest.mock('../initFederation/ConfigurationProviders', () => ({
@@ -193,6 +192,33 @@ describe('InstanceName', () => {
     expect(setInstanceName).not.toHaveBeenCalled();
     // No retry on 403: getInstanceName must be called exactly once.
     expect(getInstanceName).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an empty editable name, and no warning, when the instance has no name set', async () => {
+    const getInstanceName = jest
+      .fn<
+        (userData: UserData | undefined, configuration: RuntimeWebFinger<Record<string, unknown>>) => Promise<string>
+      >()
+      .mockResolvedValue(undefined as unknown as string);
+
+    render(
+      <_InternalInstanceName
+        moduleExports={{
+          './instanceNameAdapter': {
+            getInstanceName,
+            setInstanceName: jest.fn<() => Promise<void>>(),
+          },
+        }}
+      />,
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => {
+      expect(document.querySelector('.sc-loader')).not.toBeInTheDocument();
+    });
+    expect(document.querySelector('[data-icon="circle-exclamation"]')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '' }));
+    expect(screen.getByRole('textbox', { name: 'Deployment name' })).toHaveValue('');
   });
 
   it('loads deployment name then renames via EditableDeploymentName and calls setInstanceName', async () => {

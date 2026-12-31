@@ -3,7 +3,7 @@ import { Icon } from '@scality/core-ui/dist/components/icon/Icon.component';
 import { Loader } from '@scality/core-ui/dist/components/loader/Loader.component';
 import { Tooltip } from '@scality/core-ui/dist/components/tooltip/Tooltip.component';
 import { ComponentWithFederatedImports } from '@scality/module-federation';
-import { useQuery } from 'react-query';
+import { useQuery } from '@tanstack/react-query';
 import { type UserData, useAuth } from '../auth/AuthProvider';
 import { type RuntimeWebFinger, useConfigRetriever } from '../initFederation/ConfigurationProviders';
 import { useShellConfig } from '../initFederation/ShellConfigProvider';
@@ -13,12 +13,12 @@ import { EditableDeploymentName } from './EditableDeploymentName';
 export const INSTANCE_NAME_QUERY_KEY = 'instanceName';
 
 export const useInstanceName = (): string | undefined => {
-  const { data } = useQuery<string>({
+  const { data } = useQuery<string | null>({
     queryKey: [INSTANCE_NAME_QUERY_KEY],
     enabled: false, // Don't refetch, just read from cache
   });
 
-  return data;
+  return data ?? undefined;
 };
 
 export const useInstanceNameAdapter = () => {
@@ -101,8 +101,10 @@ export const _InternalInstanceName = ({
   const { userData } = useAuth();
   const { data, error, status } = useQuery({
     queryKey: [INSTANCE_NAME_QUERY_KEY],
+    // An instance with no name set resolves undefined, which TanStack Query v5 treats as an error.
     queryFn: async () =>
-      moduleExports[instanceNameAdapter?.module ?? ''].getInstanceName(userData, runtimeAppConfiguration),
+      (await moduleExports[instanceNameAdapter?.module ?? ''].getInstanceName(userData, runtimeAppConfiguration)) ??
+      null,
     enabled: !!runtimeAppConfiguration,
     retry: (failureCount, queryError) => {
       // 403 (forbidden) won't resolve without user re-auth — don't burn retries on it.
@@ -114,7 +116,7 @@ export const _InternalInstanceName = ({
     },
   });
 
-  if (status === 'loading' || status === 'idle') {
+  if (status === 'pending') {
     return (
       <Tooltip overlay="Loading deployment name" placement="bottom">
         <Loader size="smaller" />
@@ -137,7 +139,7 @@ export const _InternalInstanceName = ({
 
   return (
     <EditableDeploymentName
-      name={data}
+      name={data ?? ''}
       checkInstanceName={moduleExports[instanceNameAdapter?.module ?? ''].checkInstanceName}
       setInstanceName={(name) => {
         return moduleExports[instanceNameAdapter?.module ?? ''].setInstanceName(

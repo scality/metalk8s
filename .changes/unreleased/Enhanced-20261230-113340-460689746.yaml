@@ -1,0 +1,6 @@
+kind: Enhanced
+body: shell-ui alerts and the navbar instance name now use TanStack Query v5
+time: 2026-12-30T11:33:40.460689746Z
+custom:
+    CommentId: "8219505919"
+    Pull: "5320"
