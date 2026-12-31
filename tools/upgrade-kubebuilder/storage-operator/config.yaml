@@ -39,4 +39,13 @@ delete:
   - internal/controller/volume_controller_test.go
 
 extra_commands:
+  # OpenTelemetry pins, newer than what the scaffold pulls in.
+  # TODO: remove them when bumping to a Kubebuilder release based on
+  # Kubernetes 1.38 (k8s.io libs v0.38), which requires OpenTelemetry v1.48.0.
+  # Left in place, they would hold back newer versions.
+  - - go
+    - get
+    - go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.48.0
+    - go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.48.0
+  - ["go", "mod", "tidy"]
   - ["make", "metalk8s"]
