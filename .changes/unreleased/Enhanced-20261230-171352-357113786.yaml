@@ -1,0 +1,6 @@
+kind: Enhanced
+body: 'The MetalK8s ISO is about 27% smaller: its boot cache archives keep their layers compressed, and the image layouts no longer served are gone.'
+time: 2026-12-30T17:13:52.357113786Z
+custom:
+    CommentId: "8228572421"
+    Pull: "5347"

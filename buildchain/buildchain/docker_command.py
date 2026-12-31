@@ -10,6 +10,7 @@ import ast
 import copy
 import functools
 import os
+import subprocess
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Type, TYPE_CHECKING
 
@@ -18,7 +19,9 @@ from docker.errors import BuildError, ContainerError  # type: ignore
 from docker.types import Mount  # type: ignore
 from doit.exceptions import TaskError  # type: ignore
 
+from buildchain import config
 from buildchain import constants
+from buildchain import coreutils
 from buildchain import utils
 
 # TYPE_CHECKING is always False at runtime: the import below are never executed
@@ -254,66 +257,44 @@ class DockerRun:
         )
 
 
-@task_error(
-    {
-        docker.errors.BuildError: build_error_handler,
-        docker.errors.APIError: default_error_handler,
-    }
-)
-def docker_tag(repository: str, full_name: str, version: str) -> None:
-    """Tag an image using the Docker API.
+def create_builder() -> None:
+    """Create the BuildKit builder of the images we ship, unless it exists.
 
-    Arguments:
-        repository: the repository to which the tag should be pushed
-        full_name:  the fully qualified image name
-        version:    the version to tag the image with
+    The default builder writes OCI layouts only with the containerd image store.
     """
-    image_to_tag = DOCKER_CLIENT.images.get(full_name)
-    image_to_tag.tag(repository, tag=version)
+    name = constants.BUILDX_BUILDER
+    try:
+        _buildx(["inspect", name])
+    except RuntimeError:
+        _buildx(["create", f"--name={name}", "--driver=docker-container"])
 
 
-@task_error(
-    {
-        docker.errors.BuildError: build_error_handler,
-        docker.errors.APIError: default_error_handler,
-        ValueError: default_error_handler,
-    }
-)
-def docker_pull(repository: str, name: str, digest: str) -> None:
-    """Pull a Docker image by digest using Docker API.
-
-    Arguments:
-        repository: the repository to pull from
-        name:       the image name to pull from the repository
-        digest:     the digest of the image to pull
-    """
-    DOCKER_CLIENT.images.pull(
-        # For some reason, the repository must include the image name…
-        f"{repository}/{name}",
-        tag=digest,
-        platform="linux/amd64",
-    )
+def docker_build_layout(image: "LocalImage") -> None:
+    """Build a container image straight to its OCI layout."""
+    arguments = [
+        "build",
+        f"--builder={constants.BUILDX_BUILDER}",
+        f"--tag={image.repository}/{image.tag}",
+        # An attestation would turn the image into an index.
+        "--provenance=false",
+        f"--output=type=oci,tar=false,dest={image.layout_dirname}",
+        *(f"--build-arg={key}={value}" for key, value in image.build_args.items()),
+    ]
+    if image.custom_context:
+        _buildx([*arguments, "-"], image.build_context.build_tar().getvalue())
+    else:
+        _buildx([*arguments, f"--file={image.dockerfile}", str(image.build_context)])
+    # `docker buildx` leaves its empty staging directory behind.
+    coreutils.rm_rf(image.layout_dirname / "ingest")
 
 
-@task_error(
-    {
-        docker.errors.APIError: default_error_handler,
-        OSError: default_error_handler,
-    }
-)
-def docker_save(tag: str, save_path: Path) -> None:
-    """Save a Docker image using Docker API.
-
-    Arguments:
-        tag:        the image's repository and tag
-        save_path:  the resulting image save path
-    """
-    to_save = DOCKER_CLIENT.images.get(tag)
-    image_stream = to_save.save(named=True)
-
-    with save_path.open("wb") as image_file:
-        for chunk in image_stream:
-            image_file.write(chunk)
+def _buildx(arguments: List[str], stdin: Optional[bytes] = None) -> None:
+    command = [config.ExtCommand.DOCKER.value, "buildx", *arguments]
+    result = subprocess.run(command, input=stdin, capture_output=True, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"`{' '.join(command)}` failed: {result.stderr.decode().strip()}"
+        )
 
 
 def docker_image_exists(tag: str) -> bool:

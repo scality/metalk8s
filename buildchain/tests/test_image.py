@@ -8,8 +8,9 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import pytest
+from doit.task import dict_to_task  # type: ignore
 
-from buildchain import config, constants, image, versions
+from buildchain import config, constants, image, oci, versions
 from buildchain.targets import RemoteImage
 
 VARIANTS = sorted(image.BOOT_CACHE_VARIANTS)
@@ -21,15 +22,6 @@ variants = pytest.mark.parametrize("variant", VARIANTS)
 def members_of(variant: str) -> List[Any]:
     """The images a variant caches, as image targets."""
     return [image.CACHEABLE_IMAGES[name] for name in image.BOOT_CACHE_VARIANTS[variant]]
-
-
-def command_actions(task: dict) -> List[str]:
-    """Render the command-list actions of a task as searchable strings."""
-    return [
-        " ".join(map(str, action))
-        for action in task["actions"]
-        if isinstance(action, list)
-    ]
 
 
 class TestBootCacheVariants:
@@ -119,26 +111,31 @@ class TestBootCacheContextTask:
         assert task["targets"] == expected
 
     @variants
-    def test_archives_depend_on_the_saved_layers(self, variant: str) -> None:
+    def test_archives_depend_on_the_layouts(self, variant: str) -> None:
         task = image._boot_cache_context_task(variant)
         assert task["file_dep"] == [
-            member.dirname / "manifest.json" for member in members_of(variant)
+            member.layout_dirname / "index.json" for member in members_of(variant)
         ]
 
     @variants
-    def test_archives_convert_layers_and_carry_the_node_name(
+    def test_archives_come_from_the_layouts_and_carry_the_node_name(
         self, variant: str
     ) -> None:
         task = image._boot_cache_context_task(variant)
-        actions = command_actions(task)
-        members = members_of(variant)
-        assert len(actions) == len(members)
-        for member, archive, action in zip(
-            members, task["targets"], actions, strict=True
-        ):
-            assert f"dir:{member.dirname}" in action
-            reference = image._node_image_fullname(member.name, member.version)
-            assert f"docker-archive:{archive}:{reference}" in action
+        assert task["actions"][1:] == [
+            (
+                oci.write_docker_archive,
+                [
+                    member.layout_dirname,
+                    image._node_image_fullname(member.name, member.version),
+                    archive,
+                ],
+                {},
+            )
+            for member, archive in zip(
+                members_of(variant), task["targets"], strict=True
+            )
+        ]
 
     @variants
     def test_prepare_purges_stale_archives(
@@ -178,14 +175,6 @@ class TestBootCacheImage:
         )
 
     @variants
-    def test_ships_both_layers_and_archive(self, variant: str) -> None:
-        # Same double output as `pause` and `nginx`: layers for the registry,
-        # an archive for nodes that have no registry yet.
-        img = self.image_of(variant)
-        assert img.save_on_disk
-        assert img.save_as_tar
-
-    @variants
     def test_archive_carries_the_node_name(self, variant: str) -> None:
         img = self.image_of(variant)
         assert img.archive_reference == image._node_image_fullname(
@@ -193,13 +182,42 @@ class TestBootCacheImage:
         )
 
 
+class TestArchives:
+    """The images nodes import before the cluster registry runs."""
+
+    def test_only_these_images_have_one(self) -> None:
+        archives = {
+            img.archive_filepath.name: img.archive_reference
+            for img in TestOCILayouts.saved_images()
+            if img.archive_reference
+        }
+        pause = versions.CONTAINER_IMAGES_MAP["pause"].version
+        nginx = versions.CONTAINER_IMAGES_MAP["nginx"].version
+        assert archives == {
+            f"pause-{pause}.tar": f"registry.k8s.io/pause:{pause}",
+            f"nginx-{nginx}.tar": f"docker.io/library/nginx:{nginx}",
+            **{
+                f"metalk8s-boot-cache-{variant}-{versions.VERSION}.tar": (
+                    f"{constants.METALK8S_REPOSITORY}/metalk8s-boot-cache-{variant}"
+                    f":{versions.VERSION}"
+                )
+                for variant in VARIANTS
+            },
+        }
+
+
+def test_doit_accepts_the_actions() -> None:
+    # It refuses some callables, like the built-in ones, and only once it runs.
+    for img in TestOCILayouts.saved_images():
+        assert dict_to_task({**img.task, "name": img.name}).actions
+
+
 class TestOCILayouts:
-    """Every image on the ISO also gets an OCI layout, under its full name."""
+    """The ISO holds every image as an OCI layout, under its full name."""
 
     @staticmethod
     def saved_images() -> List[Any]:
-        built = [img for img in image.TO_BUILD if img.save_on_disk]
-        return [*image.TO_PULL.values(), *built]
+        return [*image.TO_PULL.values(), *image.TO_BUILD]
 
     def test_every_saved_image_gets_one(self) -> None:
         for img in self.saved_images():
@@ -217,12 +235,6 @@ class TestOCILayouts:
         assert len(set(layouts)) == len(layouts)
         for layout in layouts:
             assert not any(layout in other.parents for other in layouts)
-
-    def test_layouts_stay_out_of_the_layers_tree(self) -> None:
-        # Cleaning an image removes `<root>/<name>`: it must hold no layout.
-        layer_dirs = {img.dest_dir / img.name for img in self.saved_images()}
-        for img in self.saved_images():
-            assert not layer_dirs.intersection(img.layout_dirname.parents)
 
 
 class TestSaltImageNames:

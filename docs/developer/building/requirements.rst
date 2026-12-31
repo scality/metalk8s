@@ -12,10 +12,11 @@ Mandatory
 
 - `Python <https://www.python.org/>`_ 3.6 or higher: our buildchain is
   Python-based
-- `docker <https://www.docker.com/>`_ 17.03 or higher: to build some images
+- `docker <https://www.docker.com/>`_ 17.03 or higher, with its
+  `buildx <https://github.com/docker/buildx>`_ plugin: to build some images
   locally
-- `skopeo <https://github.com/containers/skopeo>`_, 0.1.19 or higher: to save
-  local and remote images
+- `crane <https://github.com/google/go-containerregistry/tree/main/cmd/crane>`_,
+  0.22.1 or higher: to download the remote images
 - `hardlink <https://jak-linux.org/projects/hardlink/>`_: to de-duplicate images
   layers
 - mkisofs: to create the MetalK8s ISO

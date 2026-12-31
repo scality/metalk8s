@@ -1,4 +1,4 @@
-"""Dependency checker for skopeo, vagrant, git, mkisofs and hard-link."""
+"""Dependency checker for crane, docker, vagrant, git, mkisofs and hard-link."""
 
 from pathlib import Path
 from typing import Optional, Iterator

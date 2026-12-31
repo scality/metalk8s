@@ -37,7 +37,6 @@ def _builder_image(name: str, dockerfile: Path, **kwargs: Any) -> LocalImage:
         version="latest",
         dockerfile=dockerfile,
         destination=config.BUILD_ROOT,
-        save_on_disk=False,
         **kwargs,
     )
 

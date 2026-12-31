@@ -37,6 +37,8 @@ from buildchain import builder
 from buildchain import config
 from buildchain import constants
 from buildchain import coreutils
+from buildchain import docker_command
+from buildchain import oci
 from buildchain import targets
 from buildchain import types
 from buildchain import utils
@@ -62,6 +64,17 @@ def task__image_mkdir_root() -> types.TaskDict:
     return targets.Mkdir(
         directory=constants.ISO_IMAGE_ROOT, task_dep=["_iso_mkdir_root"]
     ).task
+
+
+def task__image_builder() -> types.TaskDict:
+    """Create the BuildKit builder of the images we ship."""
+    return {
+        "title": lambda _: f"{'IMG BUILDER': <{constants.CMD_WIDTH}} "
+        f"{constants.BUILDX_BUILDER}",
+        "actions": [docker_command.create_builder],
+        "task_dep": ["check_for:docker"],
+        "uptodate": [False],
+    }
 
 
 def task__image_pull() -> Iterator[types.TaskDict]:
@@ -140,7 +153,7 @@ def task_check_image_pins() -> types.TaskDict:
                 "help": "only check the images whose pin changed since this revision",
             }
         ],
-        "task_dep": ["check_for:git", "check_for:skopeo"],
+        "task_dep": ["check_for:git", "check_for:crane"],
         "uptodate": [False],
         "verbosity": 2,
     }
@@ -212,8 +225,8 @@ def _get_image_info(name: str) -> versions.Image:
 def _remote_image(name: str, repository: str, **overrides: Any) -> targets.RemoteImage:
     """Build a `RemoteImage` from a name and a repository.
 
-    Provides sane defaults, relies on `versions.REMOTE_NAMES` and `SAVE_AS`
-    to add some arguments.
+    Provides sane defaults, relies on `versions.REMOTE_NAMES` and
+    `ARCHIVED_IMAGES` to add some arguments.
     """
     overrides.setdefault("destination", constants.ISO_IMAGE_ROOT)
     overrides.setdefault("task_dep", []).append("_image_mkdir_root")
@@ -222,9 +235,11 @@ def _remote_image(name: str, repository: str, **overrides: Any) -> targets.Remot
     kwargs = dict(
         image_info._asdict(),
         repository=repository,
-        save_as=SAVE_AS.get(name, None),
         **overrides,
     )
+
+    if name in ARCHIVED_IMAGES:
+        kwargs["archive_reference"] = _node_image_fullname(name, image_info.version)
 
     if name in versions.REMOTE_NAMES:
         kwargs["remote_name"] = versions.REMOTE_NAMES[name]
@@ -250,9 +265,9 @@ def _boot_cache_context(variant: str) -> Path:
 def _boot_cache_context_task(variant: str) -> types.TaskDict:
     """Fill the build context of a boot cache variant with its archives.
 
-    The archives are converted from the image layers already saved on the
-    ISO, so no image is downloaded or built twice, and they stay under the
-    build root: only the boot cache images themselves are shipped.
+    The archives are written from the OCI layouts already on the ISO, so no
+    image is downloaded or built twice, and they stay under the build root:
+    only the boot cache images themselves are shipped.
     """
     try:
         members = [CACHEABLE_IMAGES[name] for name in BOOT_CACHE_VARIANTS[variant]]
@@ -267,23 +282,20 @@ def _boot_cache_context_task(variant: str) -> types.TaskDict:
     def prepare() -> None:
         # Start from an empty directory: the whole of it ends up in the boot
         # cache image, so an archive left over from a previous version bump
-        # would be shipped (and `docker-archive` refuses to overwrite anyway).
+        # would be shipped.
         coreutils.rm_rf(images_dir)
         images_dir.mkdir(parents=True)
 
     actions: List[types.Action] = [prepare]
     for image, archive in zip(members, archives, strict=True):
-        cmd = list(constants.SKOPEO_COPY_DEFAULT_ARGS)
-        cmd.append(f"dir:{image.dirname}")
-        cmd.append(
-            f"docker-archive:{archive}:"
-            f"{_node_image_fullname(image.name, image.version)}"
+        reference = _node_image_fullname(image.name, image.version)
+        actions.append(
+            (oci.write_docker_archive, [image.layout_dirname, reference, archive], {})
         )
-        actions.append(cmd)
 
     task = targets.Target(
         targets=archives,
-        file_dep=[image.dirname / "manifest.json" for image in members],
+        file_dep=[image.layout_dirname / "index.json" for image in members],
         task_dep=["_image_boot_cache_mkdir_root"],
         task_name=variant,
     ).basic_task
@@ -319,7 +331,6 @@ def _local_image(name: str, **kwargs: Any) -> targets.LocalImage:
 
     kwargs.setdefault("destination", constants.ISO_IMAGE_ROOT)
     kwargs.setdefault("dockerfile", constants.ROOT / "images" / name / "Dockerfile")
-    kwargs.setdefault("save_on_disk", True)
     kwargs.setdefault("repository", versions.METALK8S_REPOSITORY)
     kwargs.setdefault("task_dep", []).append("_image_mkdir_root")
 
@@ -334,10 +345,9 @@ def _local_image(name: str, **kwargs: Any) -> targets.LocalImage:
 # Container images to pull {{{
 TO_PULL: Dict[str, targets.RemoteImage] = {}
 
-SAVE_AS: Dict[str, List[targets.ImageSaveFormat]] = {
-    "pause": [targets.SaveAsTar(), targets.SaveAsLayers(), targets.SaveAsOCILayout()],
-    "nginx": [targets.SaveAsTar(), targets.SaveAsLayers(), targets.SaveAsOCILayout()],
-}
+# The bootstrap node imports them before it serves any image, to run the
+# repositories Pod.
+ARCHIVED_IMAGES: Tuple[str, ...] = ("pause", "nginx")
 
 for repo, images in versions.IMGS_PER_REPOSITORY.items():
     for image_name in images:
@@ -504,7 +514,7 @@ _BUILT_IMAGES: Tuple[targets.LocalImage, ...] = (
 # The images a boot cache archive can be made from: those saved on the ISO.
 CACHEABLE_IMAGES: Dict[str, Union[targets.RemoteImage, targets.LocalImage]] = {
     **TO_PULL,
-    **{img.name: img for img in _BUILT_IMAGES if img.save_on_disk},
+    **{img.name: img for img in _BUILT_IMAGES},
 }
 
 TO_BUILD: Tuple[targets.LocalImage, ...] = _BUILT_IMAGES + tuple(

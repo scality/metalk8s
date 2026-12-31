@@ -4,21 +4,19 @@
 """Provides container image construction.
 
 The images are built from a local Dockerfile.
-Then, they are tagged and optionally saved on the disk (compressed).
-
-If the image is not saved in the build tree, a dummy empty file is created to
-keep track of it.
+Then, they are tagged and optionally saved on the disk.
 
 All of these actions are done by a single task.
 """
 
 from io import BytesIO
 import operator
-import os
 import re
 from pathlib import Path
 import tarfile
 from typing import Any, Dict, List, Optional, Union
+
+from doit.tools import config_changed  # type: ignore
 
 from buildchain import constants
 from buildchain import coreutils
@@ -42,7 +40,9 @@ class ExplicitContext:  # pylint: disable=too-few-public-methods
     def build_tar(self) -> BytesIO:
         """Build a tar archive in memory for this `docker build` context."""
         fileobj = BytesIO()
-        with tarfile.open(fileobj=fileobj, mode="w") as tar:
+        # `docker buildx` does not recognize an archive that starts with an
+        # extended header, as the default format can.
+        with tarfile.open(fileobj=fileobj, mode="w", format=tarfile.GNU_FORMAT) as tar:
             tar.add(str(self.dockerfile), arcname="Dockerfile")
             for item in self.contents:
                 tar.add(str(self.base_dir / item), arcname=str(item))
@@ -58,11 +58,9 @@ class LocalImage(image.ContainerImage):
         name: str,
         version: str,
         destination: Path,
-        save_on_disk: bool,
         dockerfile: Optional[Path] = None,
         build_context: Optional[Union[Path, ExplicitContext]] = None,
         build_args: Optional[Dict[str, Any]] = None,
-        archive_reference: Optional[str] = None,
         repository: Optional[str] = None,
         **kwargs: Any,
     ):
@@ -73,22 +71,16 @@ class LocalImage(image.ContainerImage):
             version:           image version
             dockerfile:        path to the Dockerfile
             destination:       where to save the result
-            save_on_disk:      save the image on disk?
             build_context:     path to the build context, or an ExplicitContext
                                instance (defaults to the directory containing
                                the Dockerfile)
             build_args:        build arguments
-            archive_reference: if set, also save the image as an archive next
-                               to the layers (the layout `SaveAsTar` uses for
-                               remote images), under this exact reference:
-                               importing the archive makes the image available
-                               under that name, with no re-tagging
-            repository:        if set, also save the image as an OCI layout
-                               named after `<repository>/<name>`, when it is
-                               saved on disk
+            repository:        if set, build the image as an OCI layout named
+                               after `<repository>/<name>`, otherwise keep it
+                               in Docker, to run it
 
         Keyword Arguments:
-            They are passed to `Target` init method.
+            They are passed to `ContainerImage` init method.
         """
         self._build_context: Union[Path, ExplicitContext]
         if isinstance(build_context, ExplicitContext):
@@ -105,38 +97,20 @@ class LocalImage(image.ContainerImage):
             self._dockerfile = dockerfile
             self._build_context = build_context or self.dockerfile.parent
 
-        self._save = save_on_disk
-        self._archive_reference = archive_reference
         self._repository = repository
         self._build_args = build_args or {}
         kwargs.setdefault("file_dep", []).append(self.dockerfile)
-        kwargs.setdefault("task_dep", []).append("check_for:skopeo")
         kwargs.setdefault("calc_dep", []).append(f"_image_calc_build_deps:{name}")
+        if repository is not None:
+            kwargs.setdefault("task_dep", []).append("_image_builder")
         super().__init__(name=name, version=version, destination=destination, **kwargs)
 
     dockerfile = property(operator.attrgetter("_dockerfile"))
-    save_on_disk = property(operator.attrgetter("_save"))
-    archive_reference = property(operator.attrgetter("_archive_reference"))
     repository = property(operator.attrgetter("_repository"))
     build_context = property(operator.attrgetter("_build_context"))
     custom_context = property(operator.attrgetter("_custom_context"))
     build_args = property(operator.attrgetter("_build_args"))
     dep_re = re.compile(r"^\s*(COPY|ADD)( --[^ ]+)* (?P<src>[^ ]+) (?P<dst>[^ ]+)\s*$")
-
-    @property
-    def save_as_tar(self) -> bool:
-        """Is the image also saved as an archive?"""
-        return self._archive_reference is not None
-
-    @property
-    def tar_filepath(self) -> Path:
-        """Path of the image archive, when saved as one."""
-        return self.dest_dir / f"{self.name}-{self.version}.tar"
-
-    @property
-    def save_as_oci_layout(self) -> bool:
-        """Is the image also saved as an OCI layout?"""
-        return self.save_on_disk and self._repository is not None
 
     @property
     def layout_dirname(self) -> Path:
@@ -178,23 +152,18 @@ class LocalImage(image.ContainerImage):
             {
                 "title": lambda _: self.show("IMG BUILD"),
                 "doc": f"Build {self.name} container image.",
-                "actions": self._build_actions(),
-                "uptodate": [(docker_command.docker_image_exists, [self.tag], {})],
+                "uptodate": [config_changed(self.version)],
             }
         )
-        outputs: List[Path] = []
-        cleaners: List[types.Action] = []
-        if self.save_on_disk:
-            outputs.append(self.dirname / "manifest.json")
-            cleaners.append(self.clean)
-        if self.save_as_oci_layout:
-            outputs.append(self.layout_dirname / "index.json")
-            cleaners.append(self.clean_layout)
-        if self.save_as_tar:
-            outputs.append(self.tar_filepath)
-            cleaners.append(self.clean_tar)
-        if outputs:
-            task.update({"targets": outputs, "clean": cleaners})
+        if self.repository is None:
+            task["actions"] = [(docker_command.docker_build, [self], {})]
+            task["uptodate"].append(
+                (docker_command.docker_image_exists, [self.tag], {})
+            )
+        else:
+            task.update(
+                self.saved_as([(docker_command.docker_build_layout, [self], {})])
+            )
         return task
 
     @property
@@ -208,64 +177,6 @@ class LocalImage(image.ContainerImage):
         task["title"] = lambda _: f"{'CALC DEPS': <{constants.CMD_WIDTH}} {self.name}"
         task["actions"] = [self.load_deps_from_dockerfile]
         return task
-
-    def _build_actions(self) -> List[types.Action]:
-        """Build a container image locally."""
-        actions = self._do_build()
-        if self.save_on_disk:
-            actions.extend(self._do_save())
-        if self.save_as_oci_layout:
-            actions.extend(self._do_save_as_oci_layout())
-        if self.save_as_tar:
-            actions.extend(self._do_save_as_tar())
-        return actions
-
-    def clean_tar(self) -> None:
-        """Delete the image archive."""
-        self.tar_filepath.unlink(missing_ok=True)
-
-    def _do_build(self) -> List[types.Action]:
-        """Return the actions used to build the image."""
-        return [(docker_command.docker_build, [self], {})]
-
-    def _copy_from_daemon(self, args: List[str], destination: str) -> List[str]:
-        """Return the skopeo command copying the built image to `destination`."""
-        cmd = list(args)
-        docker_host = os.getenv("DOCKER_HOST")
-        if docker_host is not None:
-            cmd.extend(["--src-daemon-host", f"http://{docker_host}"])
-        cmd.append(f"docker-daemon:{self.tag}")
-        cmd.append(destination)
-        return cmd
-
-    def _do_save(self) -> List[types.Action]:
-        """Return the actions used to save the image."""
-        cmd = self._copy_from_daemon(
-            [*constants.SKOPEO_COPY_DEFAULT_ARGS, "--dest-compress"],
-            f"dir:{self.dirname}",
-        )
-        return [self.mkdirs, cmd]
-
-    def _do_save_as_oci_layout(self) -> List[types.Action]:
-        """Return the actions used to save the image as an OCI layout."""
-        cmd = self._copy_from_daemon(
-            constants.SKOPEO_COPY_OCI_ARGS,
-            f"oci:{self.layout_dirname}:{self.version}",
-        )
-        return [self.prepare_layout, cmd]
-
-    def _do_save_as_tar(self) -> List[types.Action]:
-        """Return the actions used to save the image as an archive."""
-        cmd = self._copy_from_daemon(
-            constants.SKOPEO_COPY_DEFAULT_ARGS,
-            f"docker-archive:{self.tar_filepath}:{self.archive_reference}",
-        )
-        return [self._prepare_tar, cmd]
-
-    def _prepare_tar(self) -> None:
-        """Make room for the archive: `docker-archive` cannot overwrite."""
-        self.tar_filepath.parent.mkdir(parents=True, exist_ok=True)
-        self.clean_tar()
 
     @staticmethod
     def _expand_dep(dep: Path) -> List[Path]:

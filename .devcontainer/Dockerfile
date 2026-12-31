@@ -7,6 +7,7 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
         bash-completion \
         build-essential \
         curl \
+        docker-buildx \
         docker.io \
         enchant-2 \
         gawk \
@@ -15,11 +16,7 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
         gh \
         git \
         isomd5sum \
-        libassuan-dev \
-        libbtrfs-dev \
-        libdevmapper-dev \
         libgdbm-dev \
-        libgpgme-dev \
         libncursesw5-dev libxml2-dev libxmlsec1-dev libffi-dev liblzma-dev \
         libssl-dev libbz2-dev libreadline-dev libsqlite3-dev \
         make \
@@ -93,22 +90,13 @@ RUN curl --fail -L -o /tmp/install.sh https://raw.githubusercontent.com/golangci
     rm -f /tmp/install.sh
 
 # Install crane
-ARG CRANE_VERSION=0.20.3
+ARG CRANE_VERSION=0.22.1
+ARG CRANE_SHA256=0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
 
 RUN curl --fail -L -o /tmp/crane.tar.gz https://github.com/google/go-containerregistry/releases/download/v${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz && \
+    echo "${CRANE_SHA256}  /tmp/crane.tar.gz" | sha256sum -c - && \
     sudo tar -xzf /tmp/crane.tar.gz -C /usr/local/bin/ crane gcrane && \
     rm -rf /tmp/crane.tar.gz
-
-# Install Skopeo from sources
-ARG SKOPEO_VERSION=1.15.1
-
-RUN curl --fail -L -o /tmp/skopeo.tar.gz https://github.com/containers/skopeo/archive/refs/tags/v${SKOPEO_VERSION}.tar.gz && \
-    tar -zxvf /tmp/skopeo.tar.gz -C /tmp && \
-    cd /tmp/skopeo-${SKOPEO_VERSION} && \
-    sudo "PATH=$PATH" make bin/skopeo && \
-    sudo mv bin/skopeo /usr/local/bin/ && \
-    cd && \
-    rm -rf /tmp/skopeo.tar.gz /tmp/skopeo-${SKOPEO_VERSION}
 
 # Install kustomize
 ARG KUSTOMIZE_VERSION=5.7.1
