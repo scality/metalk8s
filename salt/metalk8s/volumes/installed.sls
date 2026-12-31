@@ -42,6 +42,12 @@ Set up systemd template unit for sparse loop device provisioning:
     - group : root
     - mode: '0644'
 
+Reload systemd for the sparse volume unit:
+  module.run:
+    - service.systemctl_reload: []
+    - onchanges:
+      - file: Set up systemd template unit for sparse loop device provisioning
+
 Install clean-up script:
   file.managed:
     - name: /usr/local/libexec/metalk8s-sparse-volume-cleanup
