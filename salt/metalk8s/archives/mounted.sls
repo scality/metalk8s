@@ -41,6 +41,8 @@ Create the mount point for '{{ archive.archive }}':
   - require:
     - file: Create registry directories for '{{ archive.archive }}'
 
+{#- Once imported, `metalk8s.get_archives` lists the copy itself as the ISO:
+    nothing left to copy. #}
 Copy '{{ archive.iso }}' to '{{ archive.archive }}':
   cmd.run:
   - name: >-

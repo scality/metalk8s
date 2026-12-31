@@ -192,11 +192,15 @@ For example;
         - 10.10.0.0/16
         - 192.168.0.0/16
 
-The ``archives`` field is a list of absolute paths to MetalK8s ISO files. When
-the bootstrap script is executed, it copies each ISO to
+The ``archives`` field lists the absolute path to the ISO of the MetalK8s
+version you install. The bootstrap script copies it to
 ``/srv/scality/metalk8s/archives/`` and mounts the copy. After a reboot, the
-registry node agent mounts it again. Keep the ISO files at the paths listed
-here after the installation: MetalK8s still reads them.
+registry node agent mounts it again. From then on, MetalK8s reads only the
+copies in that directory and ignores the ISOs listed here, so the ISO file is
+no longer needed once the bootstrap is done.
+
+List only that ISO. Add other versions after the bootstrap with the
+``iso-manager.sh`` script, as described in :doc:`/operation/upgrade`.
 
 The ``addons`` field can be omitted if you do not have any specific addons
 to configure.
