@@ -26,7 +26,10 @@ install_tools() {
 list_images() {
     local all_images
     all_images=$(./sonobuoy images list --kubernetes-version "v$K8S_VERSION")
-    # containerd asks the registry for full names, but the list omits `docker.io/`
+    # Two images are listed without a registry host:
+    #   - sonobuoy/sonobuoy
+    #   - sonobuoy/systemd-logs
+    # containerd looks them up under `docker.io/`, so store them under that name
     grep -Ev "$UNPULLABLE_IMAGES" <<< "$all_images" | sed -E 's#^[^./:]+/#docker.io/&#'
 }
 
