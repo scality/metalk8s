@@ -102,6 +102,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  queryClientV5.clear();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   delete (document as any).modelContext;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -274,7 +275,6 @@ describe('_InternalMCPRegistrar', () => {
       await registeredTools['refreshPanel'].execute({}, {});
 
       await waitFor(() => expect(fetchPanel).toHaveBeenCalledTimes(2));
-      queryClientV5.clear();
     });
 
     it('context.getToken always returns the latest token via ref', async () => {
