@@ -2,6 +2,7 @@ include:
   - metalk8s.addons.prometheus-operator.deployed
   - metalk8s.addons.metalk8s-registry-operator.deployed
   - .servicemonitor
+  - .dashboards
 
 # The ServiceMonitor CRD is deployed by the prometheus-operator chart
 Wait for the ServiceMonitor CRD to be Established:

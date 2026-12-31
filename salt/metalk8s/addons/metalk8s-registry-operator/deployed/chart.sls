@@ -1588,7 +1588,7 @@ spec:
         - --webhook-port=9443
         command:
         - /manager
-        image: ghcr.io/scality/metalk8s-registry-operator:v0.0.1-alpha.8
+        image: ghcr.io/scality/metalk8s-registry-operator:v0.0.1-alpha.8-45-gd5bbc42-dev
         livenessProbe:
           httpGet:
             path: /healthz

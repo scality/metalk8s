@@ -6,7 +6,7 @@ resources:
 images:
   - name: controller
     newName: ghcr.io/scality/metalk8s-registry-operator
-    newTag: v0.0.1-alpha.8
+    newTag: v0.0.1-alpha.8-45-gd5bbc42-dev
 
 patches:
   - path: servicemonitor_patch.yaml
