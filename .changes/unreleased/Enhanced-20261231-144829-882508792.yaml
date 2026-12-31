@@ -1,0 +1,6 @@
+kind: Enhanced
+body: Bumps [go.opentelemetry.io/otel/exporters/otlp/otlptrace](https://github.com/open-telemetry/opentelemetry-go) from 1.44.0 to 1.48.0 in /storage-operator.
+time: 2026-12-31T14:48:29.882508792Z
+custom:
+    CommentId: "8257175177"
+    Pull: "5343"
